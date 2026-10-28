@@ -20,6 +20,8 @@ data class ShellCommand(
     val screen: String? = null,
     /** A Move activity type to start recording straight away (the quick-start widget). */
     val moveStart: String? = null,
+    /** Open Settings (Health Connect's "why does this app need access" link lands here). */
+    val openSettings: Boolean = false,
     /** Distinguishes two identical commands so the shell re-applies both. */
     val nonce: Long = System.currentTimeMillis(),
 ) {
@@ -40,6 +42,7 @@ data class ShellCommand(
         }
         toast?.let { state.toast(it) }
         moveStart?.let { state.go(AppKey.Move); state.moveStartType = it }
+        if (openSettings) { state.closeOverlays(); state.settingsOpen = true }
     }
 
     companion object {
@@ -72,6 +75,7 @@ data class ShellCommand(
                 aiMic = intent.getBooleanExtra(EXTRA_AI_MIC, false),
             )
             // Only through the non-exported alias (the widget): an exported entry would let any app start GPS tracking.
+            "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE", "android.intent.action.VIEW_PERMISSION_USAGE" -> ShellCommand(openSettings = true)
             ACTION_START_MOVE -> intent.getStringExtra(EXTRA_MOVE_TYPE)
                 ?.takeIf { intent.component?.className == MOVE_START_ALIAS && it in MoveType.entries.map { t -> t.name } }
                 ?.let { ShellCommand(moveStart = it) }

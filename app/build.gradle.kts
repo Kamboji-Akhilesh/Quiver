@@ -136,6 +136,7 @@ dependencies {
 
     // Home-screen widgets (agenda / quick actions / month spend)
     implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.health.connect)
 
     // On-device LLM runtime: runs the Gemma 3 1B .task (MediaPipe LLM Inference).
     implementation(libs.mediapipe.tasks.genai)

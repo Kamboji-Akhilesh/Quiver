@@ -122,6 +122,10 @@ fun SettingsScreen(state: QuiverState) {
                     labels = !labels
                     MovePrefs(context).mapLabels = labels
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                com.kamboji.quiver.ui.move.HeartRateRow()
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                com.kamboji.quiver.ui.move.HealthConnectRow()
             }
 
             Spacer(Modifier.height(6.dp))

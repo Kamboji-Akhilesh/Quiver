@@ -405,7 +405,10 @@ class MoveService : Service(), SensorEventListener {
                 dao.delete(m.id)
             }
         }
-        if (keep) MoveRecorder.finished.value = m.id
+        if (keep) {
+            MoveRecorder.finished.value = m.id
+            HealthSync.enqueue(this, m.id)
+        }
         MoveRecorder.publish(null)
         WidgetRefresher.moveChanged(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -602,6 +605,11 @@ class MovePrefs(context: Context) {
     var shareStats: Boolean
         get() = prefs.getBoolean("share_stats", true)
         set(v) = prefs.edit().putBoolean("share_stats", v).apply()
+
+    /** Copy finished activities into Health Connect. */
+    var healthSync: Boolean
+        get() = prefs.getBoolean("health_sync", false)
+        set(v) = prefs.edit().putBoolean("health_sync", v).apply()
 
     /** Weekly exploring goal: km of ground never covered before. */
     var exploreGoalKm: Int

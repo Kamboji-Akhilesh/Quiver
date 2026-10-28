@@ -105,6 +105,7 @@ import com.kamboji.quiver.move.MoveRecovery
 import com.kamboji.quiver.move.MoveSummary
 import com.kamboji.quiver.move.MoveType
 import com.kamboji.quiver.move.WeekReport
+import com.kamboji.quiver.move.Intervals
 import androidx.compose.material.icons.outlined.Route
 import com.kamboji.quiver.move.data.RouteEntity
 import com.kamboji.quiver.move.Routes
@@ -184,7 +185,7 @@ fun MoveScreen(state: QuiverState) {
         showRoutes -> {
             BackHandler { showRoutes = false }
             RoutesScreen(onBack = { showRoutes = false }, onOpen = { detailId = it }) { r ->
-                if (live == null) starter(r.moveType, r.id)
+                if (live == null) starter(r.moveType, r.id, null)
             }
         }
         showRecords -> {
@@ -199,16 +200,16 @@ fun MoveScreen(state: QuiverState) {
 
 /** Asks for what recording needs (precise location; steps and notifications where they apply), then starts; optionally racing a route. */
 @Composable
-internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?) -> Unit {
+internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?, Intervals.Plan?) -> Unit {
     val context = LocalContext.current
-    var pending by remember { mutableStateOf<Pair<MoveType, Long?>?>(null) }
+    var pending by remember { mutableStateOf<Triple<MoveType, Long?, Intervals.Plan?>?>(null) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        val (type, route) = pending ?: return@rememberLauncherForActivityResult
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type, route)
+        val (type, route, plan) = pending ?: return@rememberLauncherForActivityResult
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type, route, plan)
         else state.toast(tr(R.string.move_precise_location_is_needed_to), ToastKind.Info)
     }
-    return { type, route ->
-        pending = type to route
+    return { type, route, plan ->
+        pending = Triple(type, route, plan)
         permissions.launch(
             buildList {
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -254,7 +255,8 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
     var weight by remember { mutableStateOf(prefs.weightKg) }
 
     val starter = rememberMoveStarter(state)
-    fun start() = starter(type, null)
+    var plan by remember { mutableStateOf(Intervals.decode(prefs.workout)) }
+    fun start() = starter(type, null, plan)
     // From the quick-start widget: pick the type and go (asking for permissions first if needed).
     LaunchedEffect(state.moveStartType) {
         val wanted = state.moveStartType ?: return@LaunchedEffect
@@ -262,7 +264,8 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
         val t = runCatching { MoveType.valueOf(wanted) }.getOrNull() ?: return@LaunchedEffect
         type = t
         prefs.lastType = t
-        if (MoveRecorder.live.value == null) start()
+        // The widget is a quick, free start: no workout.
+        if (MoveRecorder.live.value == null) starter(t, null, null)
     }
 
 
@@ -291,6 +294,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
                         Text(tr(R.string.move_start_x, type.displayName.lowercase()), color = ac.on, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                WorkoutPicker(plan) { plan = it; prefs.workout = it?.encode().orEmpty() }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(R.string.move_calories_use_x), Modifier.weight(1f), fontSize = 12.5.sp, color = colors.dim)
                     EditChip(tr(R.string.move_weight_x, "%.0f".format(weight))) { weightDialog = true }
@@ -530,7 +534,7 @@ private fun NavButton(label: String, onClick: () -> Unit) {
 
 /** A small outlined button with a pencil, for values you can change in place. */
 @Composable
-private fun EditChip(label: String, onClick: () -> Unit) {
+internal fun EditChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Edit, onClick: () -> Unit) {
     val colors = Quiver.colors
     val ac = Accents.Move
     val shape = RoundedCornerShape(10.dp)
@@ -541,7 +545,7 @@ private fun EditChip(label: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ac.txt(colors.dark))
-        Icon(Icons.Outlined.Edit, null, Modifier.size(14.dp), tint = ac.txt(colors.dark))
+        Icon(icon, null, Modifier.size(14.dp), tint = ac.txt(colors.dark))
     }
 }
 
@@ -656,6 +660,7 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
             guide = live.ghost?.path, ghost = live.ghost?.at,
         )
         live.ghost?.let { g -> GhostBar(g, live) }
+        live.interval?.let { IntervalBar(it) }
         Column(
             Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -677,6 +682,7 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
                     if (live.type.countsSteps) BigStat("%,d".format(live.steps), tr(R.string.move_stat_steps), Modifier.weight(1f))
                     else BigStat(MoveFormat.duration(now - live.startedAt), tr(R.string.move_stat_elapsed), Modifier.weight(1f))
                     BigStat(tr(R.string.unit_m, "%.0f".format(live.elevationGainM)), tr(R.string.move_stat_climb), Modifier.weight(1f))
+                    live.heartRate?.let { BigStat("$it", tr(R.string.move_stat_bpm), Modifier.weight(1f)) }
                 }
             }
         }
@@ -706,6 +712,23 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
         tr(R.string.move_discard_this_x, live.type.displayName.lowercase()), tr(R.string.move_it_won_t_be_saved), tr(R.string.move_discard),
         onDismiss = { confirmDiscard = false },
     ) { confirmDiscard = false; MoveRecorder.discard(context) }
+}
+
+/** The interval workout: which rep, work or rest, and what's left of it. */
+@Composable
+private fun IntervalBar(s: Intervals.Status) {
+    val colors = Quiver.colors
+    val ac = Accents.Move
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
+            .background(if (s.working && !s.done) ac.a else colors.surf).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            MoveFormat.interval(s), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Mono,
+            color = if (s.working && !s.done) ac.on else colors.text,
+        )
+    }
 }
 
 /** Racing a route: the gap to your best attempt, green ahead and red behind. */
@@ -898,6 +921,46 @@ private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onB
                         }
                         if (i < efforts.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
                     }
+                }
+            }
+
+            val laps = remember(move) { Intervals.decodeLaps(move.laps) }
+            Intervals.decode(move.workout)?.takeIf { laps.isNotEmpty() }?.let { p ->
+                Spacer(Modifier.height(18.dp))
+                SectionLabel(tr(R.string.workout_section), trailing = { Text(MoveFormat.plan(p), fontSize = 12.5.sp, fontFamily = Mono, color = colors.dim) })
+                Spacer(Modifier.height(4.dp))
+                Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    val fastest = laps.minOf { if (p.workM != null) it.ms.toDouble() else -it.metres }
+                    laps.forEachIndexed { i, lap ->
+                        val best = (if (p.workM != null) lap.ms.toDouble() else -lap.metres) == fastest && laps.size > 1
+                        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr(R.string.workout_rep_n, i + 1), Modifier.weight(1f), fontSize = 14.sp, color = colors.text)
+                            Text(
+                                MoveFormat.rate(type, lap.metres, lap.ms), fontSize = 13.sp, fontFamily = Mono, color = colors.dim,
+                                modifier = Modifier.padding(end = 14.dp),
+                            )
+                            Text(
+                                if (p.workM != null) MoveFormat.duration(lap.ms) else "%.0f m".format(lap.metres), fontSize = 14.sp,
+                                fontWeight = if (best) FontWeight.Bold else FontWeight.Medium, fontFamily = Mono,
+                                color = if (best) ac.txt(colors.dark) else colors.text,
+                            )
+                        }
+                    }
+                }
+            }
+
+            val heart = remember(points) { points.mapNotNull { it.hr } }
+            if (heart.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                SectionLabel(tr(R.string.move_heart_rate))
+                Spacer(Modifier.height(4.dp))
+                Column(Modifier.fillMaxWidth().glass(colors).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Stat("${heart.average().toInt()}", tr(R.string.move_avg_bpm), Modifier.weight(1f))
+                        Stat("${heart.max()}", tr(R.string.move_max_bpm), Modifier.weight(1f))
+                    }
+                    val series = remember(points) { heartProfile(points) }
+                    if (series.size > 1) RouteChart(series, Color(0xFFE5484D), { tr(R.string.move_bpm_x, it.toInt()) }, Modifier.fillMaxWidth())
                 }
             }
 
@@ -1183,6 +1246,17 @@ private fun Splits(splits: List<Long>, type: MoveType) {
 }
 
 /** (cumulative distance m, altitude m) along the cleaned track. */
+/** Heart rate against distance along the activity, from the points that carry it. */
+private fun heartProfile(points: List<PointEntity>): List<Pair<Double, Double>> {
+    var d = 0.0
+    var last: PointEntity? = null
+    return points.mapNotNull { p ->
+        last?.let { d += TrackMath.distanceM(it.lat, it.lon, p.lat, p.lon).takeIf { m -> m < 500 } ?: 0.0 }
+        last = p
+        p.hr?.let { d to it.toDouble() }
+    }
+}
+
 private fun elevationProfile(track: List<Fix>): List<Pair<Double, Double>> {
     var d = 0.0
     return track.zipWithNext().mapNotNull { (a, b) ->

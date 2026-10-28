@@ -22,6 +22,7 @@ okhttp = "4.12.0"
 playServicesLocation = "21.3.0"
 osmdroid = "6.1.20"
 glance = "1.1.1"
+healthConnect = "1.1.0"
 mlkitTextRecognition = "16.0.1"
 mediapipeGenai = "0.10.27"
 # Pinned to alpha08: alpha09+ require AGP 9.1.0+, but this module is on AGP 8.9.1
@@ -55,6 +56,7 @@ compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+androidx-health-connect = { group = "androidx.health.connect", name = "connect-client", version.ref = "healthConnect" }
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 # Bundled on-device OCR (model ships in the APK — no Play Services, fully offline).
 # On-device LLM runtime for the .task (MediaPipe LLM Inference) model.
