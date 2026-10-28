@@ -146,6 +146,11 @@ fun MoveScreen(state: QuiverState) {
     var showHeatmap by remember { mutableStateOf(false) }
     var showRecords by remember { mutableStateOf(false) }
     var showPast by remember { mutableStateOf(false) }
+    // While recording, the live screen is on top; back drops to the rest of Move
+    // (records, past activities…) with a bar to return, and a new recording comes back to it.
+    var showLive by remember { mutableStateOf(true) }
+    val recordingId = live?.moveId
+    LaunchedEffect(recordingId) { if (recordingId != null) showLive = true }
 
     // Recording ended → open its summary, once.
     LaunchedEffect(finished) {
@@ -155,8 +160,9 @@ fun MoveScreen(state: QuiverState) {
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { MoveRecovery.finishOrphans(context); MoveRecovery.backfillBests(context) } }
 
     val current = live
+    Box(Modifier.fillMaxSize()) {
     when {
-        current != null -> LiveScreen(state, current)
+        current != null && showLive -> LiveScreen(state, current) { showLive = false }
         detailId != null -> {
             BackHandler { detailId = null }
             DetailScreen(state, detailId!!) { detailId = null }
@@ -172,6 +178,27 @@ fun MoveScreen(state: QuiverState) {
             RecordsScreen(onBack = { showRecords = false }) { detailId = it }
         }
         else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }, onPast = { showPast = true }) { detailId = it }
+    }
+    if (current != null && !showLive) RecordingBar(current, Modifier.align(Alignment.BottomCenter)) { showLive = true }
+    }
+}
+
+/** Shown across Move while a recording runs in the background: what's being recorded, tap to go back to it. */
+@Composable
+private fun RecordingBar(live: MoveRecorder.Live, modifier: Modifier, onOpen: () -> Unit) {
+    val ac = Accents.Move
+    Row(
+        modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(56.dp).clip(RoundedCornerShape(16.dp))
+            .background(ac.a).clickable(onClick = onOpen).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(if (live.paused) ac.on.copy(alpha = 0.4f) else Color(0xFFE5484D)))
+        Text(
+            (if (live.paused) tr(R.string.movesvc_paused_x, MoveFormat.km(live.distanceM)) else tr(R.string.move_recording_x, live.type.displayName.lowercase()) + " · " + MoveFormat.km(live.distanceM)),
+            Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ac.on, maxLines = 1,
+        )
+        Text(MoveFormat.duration(live.movingMs), fontSize = 14.sp, fontFamily = Mono, color = ac.on)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr(R.string.move_back_to_recording), Modifier.size(20.dp), tint = ac.on)
     }
 }
 
@@ -213,8 +240,9 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             StepsCard(moves, onActivity)
             Spacer(Modifier.height(14.dp))
 
-            // Start card
-            Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Start card (not while a recording is already running: the bar at the bottom leads back to it)
+            val recordingNow by MoveRecorder.live.collectAsState()
+            if (recordingNow == null) Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MoveType.entries.forEach { t -> Pill(t.displayName, t == type, ac, { type = t }) }
                 }
@@ -467,7 +495,7 @@ private fun ActivityRow(m: MoveEntity, onClick: () -> Unit) {
 // ---------------------------------------------------------------- live
 
 @Composable
-private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live) {
+private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
@@ -476,7 +504,9 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live) {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
     Column(Modifier.fillMaxSize()) {
-        QvTopBar(tr(R.string.move_recording_x, live.type.displayName.lowercase()), ac, onBack = { state.go(AppKey.Hub) }, trailing = { GpsBadge(live.accuracyM) })
+        // Back leaves the recording running and shows the rest of Move.
+        BackHandler(onBack = onBack)
+        QvTopBar(tr(R.string.move_recording_x, live.type.displayName.lowercase()), ac, onBack = onBack, trailing = { GpsBadge(live.accuracyM) })
         MoveMap(
             live.track, follow = true, accent = ac.a, dark = colors.dark,
             modifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 20.dp).clip(RoundedCornerShape(20.dp)),

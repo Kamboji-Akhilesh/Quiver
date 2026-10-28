@@ -678,4 +678,12 @@
     <string name="move_share_video">Replay video</string>
     <string name="move_share_video_sub">The flyover, recorded and shared</string>
     <string name="move_share_stats">Show distance, time and pace</string>
+    <string name="move_back_to_recording">Back to the recording</string>
+    <string name="movesvc_status_x_y_z">%1$s · %2$s · %3$s</string>
+    <string name="movepr_channel">Records in reach</string>
+    <string name="movepr_title">Record in reach</string>
+    <string name="movepr_on_track_x_y">On track for a %1$s PR, %2$s ahead. Keep it going!</string>
+    <string name="movepr_in_reach_x_y">Your %1$s PR is in reach: find %2$s and it\'s yours.</string>
+    <string name="movepr_near_longest_x_y">%1$s to your longest %2$s ever.</string>
+    <string name="movepr_new_longest_x">That\'s your longest %1$s ever!</string>
 </resources>

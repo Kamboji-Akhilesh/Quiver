@@ -116,6 +116,11 @@ class MoveService : Service(), SensorEventListener {
     private var shownM = 0.0
     private var lastNotifyAt = 0L
 
+    // Records for this type, loaded as the recording starts, and the PR nudges already given.
+    private var prRecords: Map<Int, Long> = emptyMap()
+    private var longestM: Double? = null
+    private val prSaid = mutableSetOf<String>()
+
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) = result.locations.forEach(::onLocation)
     }
@@ -137,6 +142,12 @@ class MoveService : Service(), SensorEventListener {
     private fun start(type: MoveType) {
         if (move != null) return
         ensureChannel()
+        prSaid.clear()
+        scope.launch {
+            val all = dao.allFinished()
+            prRecords = BestEfforts.records(type, all).associate { (e, _) -> e.distanceM to e.ms }
+            longestM = all.filter { it.moveType == type && !it.auto }.maxOfOrNull { it.distanceM }
+        }
         startForeground(NOTIF_ID, notification(type, tr(R.string.movesvc_waiting_for_gps)), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         val now = System.currentTimeMillis()
         val entity = MoveEntity(type = type.name, startedAt = now)
@@ -201,6 +212,39 @@ class MoveService : Service(), SensorEventListener {
             ?: run { tts = TextToSpeech(this) { ok -> if (ok == TextToSpeech.SUCCESS) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "split") } }
     }
 
+    private fun speak(text: String, id: String) {
+        tts?.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+            ?: run { tts = TextToSpeech(this) { ok -> if (ok == TextToSpeech.SUCCESS) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, id) } }
+    }
+
+    /** A record in reach: a heads-up notification, and said aloud when voice cues are on. */
+    private fun nudge(type: MoveType, distanceM: Double, movingMs: Long) {
+        PrWatch.check(distanceM, movingMs, prRecords, longestM, prSaid).forEach { a ->
+            prSaid += a.key
+            val kind = type.displayName.lowercase()
+            val text = when (a) {
+                is PrWatch.Alert.OnTrack -> tr(R.string.movepr_on_track_x_y, BestEfforts.label(a.distanceM), MoveFormat.duration(a.aheadMs))
+                is PrWatch.Alert.InReach -> tr(R.string.movepr_in_reach_x_y, BestEfforts.label(a.distanceM), MoveFormat.duration(a.behindMs))
+                is PrWatch.Alert.NearLongest -> tr(R.string.movepr_near_longest_x_y, "%.0f m".format(a.toGoM), kind)
+                PrWatch.Alert.NewLongest -> tr(R.string.movepr_new_longest_x, kind)
+            }
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(
+                PR_NOTIF_ID,
+                Notification.Builder(this, PR_CHANNEL)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setGroup(PR_CHANNEL)
+                    .setContentTitle(tr(R.string.movepr_title))
+                    .setContentText(text)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(60_000)
+                    .setContentIntent(PendingIntent.getActivity(this, 0, openShellIntent(this, AppKey.Move), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                    .build(),
+            )
+            if (MovePrefs(this).voiceSplits) speak(text, a.key)
+        }
+    }
+
     private fun setPaused(value: Boolean) {
         if (move == null || paused == value) return
         paused = value
@@ -255,11 +299,15 @@ class MoveService : Service(), SensorEventListener {
             speedMps = if (paused) null else f.currentSpeedMps,
         )
         MoveRecorder.publish(live)
+        if (!paused) nudge(m.moveType, live.distanceM, f.movingMs)
         val now = SystemClock.elapsedRealtime()
         if (forceNotify || now - lastNotifyAt > NOTIFY_EVERY_MS) {
             lastNotifyAt = now
             val text = if (paused) tr(R.string.movesvc_paused_x, MoveFormat.km(f.distanceM))
-            else tr(R.string.movesvc_x_x_moving, MoveFormat.km(live.distanceM), MoveFormat.duration(f.movingMs))
+            else tr(
+                R.string.movesvc_status_x_y_z, MoveFormat.km(live.distanceM), MoveFormat.duration(f.movingMs),
+                MoveFormat.rate(m.moveType, live.distanceM, f.movingMs),
+            )
             getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(m.moveType, text))
         }
     }
@@ -295,6 +343,10 @@ class MoveService : Service(), SensorEventListener {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, tr(R.string.movesvc_activity_recording), NotificationManager.IMPORTANCE_LOW),
         )
+        // Separate, so a PR nudge can pop up while the recording notification stays quiet.
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(PR_CHANNEL, tr(R.string.movepr_channel), NotificationManager.IMPORTANCE_HIGH),
+        )
     }
 
     private fun notification(type: MoveType, text: String): Notification {
@@ -320,7 +372,9 @@ class MoveService : Service(), SensorEventListener {
         const val CHANNEL = "quiver_move"
         const val NOTIF_ID = 4_100_001
         const val FLUSH_EVERY = 15
-        const val NOTIFY_EVERY_MS = 5_000L
+        const val NOTIFY_EVERY_MS = 3_000L
+        const val PR_CHANNEL = "quiver_move_pr"
+        const val PR_NOTIF_ID = 4_100_002
     }
 }
 
