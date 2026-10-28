@@ -137,7 +137,7 @@ class MoveStartWidget : GlanceAppWidget() {
     }
 
     private fun startIntent(context: Context, type: MoveType): Intent =
-        Intent().setClassName(context, ShellCommand.MOVE_START_ALIAS)
+        Intent().setClassName(context, ShellCommand.INTERNAL_ENTRY)
             .setAction(ShellCommand.ACTION_START_MOVE)
             .putExtra(ShellCommand.EXTRA_MOVE_TYPE, type.name)
             // Distinct data per type so the four PendingIntents don't collapse into one.

@@ -90,9 +90,10 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- The Move quick-start widget's only way in: not exported, so other apps can't start a recording. -->
+        <!-- Quiver's own way into the shell (Move quick-start widget, share router): not exported,
+             so other apps can't start a recording or make the shell show their text. -->
         <activity-alias
-            android:name=".ui.shell.MoveStartAlias"
+            android:name=".ui.shell.InternalEntry"
             android:exported="false"
             android:targetActivity=".ui.shell.QuiverActivity" />
         <!-- Receives ACTION_SEND so shared text/images flow into Quiver: text

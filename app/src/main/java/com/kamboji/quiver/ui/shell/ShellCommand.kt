@@ -56,7 +56,10 @@ data class ShellCommand(
         // already written the shared data into a store.
         const val ACTION_OPEN = "com.kamboji.quiver.OPEN"
         const val ACTION_START_MOVE = "com.kamboji.quiver.START_MOVE"
-        const val MOVE_START_ALIAS = "com.kamboji.quiver.ui.shell.MoveStartAlias"
+        /** A non-exported alias of the shell: intents through it can only come from Quiver itself. */
+        const val INTERNAL_ENTRY = "com.kamboji.quiver.ui.shell.InternalEntry"
+
+        private fun internal(intent: Intent) = intent.component?.className == INTERNAL_ENTRY
         const val EXTRA_MOVE_TYPE = "quiver.move_type"
         const val EXTRA_TARGET = "quiver.target"
         const val EXTRA_START_NEW = "quiver.start_new"
@@ -74,16 +77,17 @@ data class ShellCommand(
                 aiPrefill = intent.getStringExtra(EXTRA_AI_PREFILL),
                 aiMic = intent.getBooleanExtra(EXTRA_AI_MIC, false),
             )
-            // Only through the non-exported alias (the widget): an exported entry would let any app start GPS tracking.
             "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE", "android.intent.action.VIEW_PERMISSION_USAGE" -> ShellCommand(openSettings = true)
+            // Only through the non-exported entry (the widget): an exported one would let any app start GPS tracking.
             ACTION_START_MOVE -> intent.getStringExtra(EXTRA_MOVE_TYPE)
-                ?.takeIf { intent.component?.className == MOVE_START_ALIAS && it in MoveType.entries.map { t -> t.name } }
+                ?.takeIf { internal(intent) && it in MoveType.entries.map { t -> t.name } }
                 ?.let { ShellCommand(moveStart = it) }
             ACTION_OPEN -> ShellCommand(
                 target = intent.getStringExtra(EXTRA_TARGET)
                     ?.let { t -> AppKey.entries.firstOrNull { it.name == t } },
                 startNew = intent.getBooleanExtra(EXTRA_START_NEW, false),
-                toast = intent.getStringExtra(EXTRA_TOAST),
+                // Any app can open the shell; only Quiver's own entry may put words in its mouth.
+                toast = intent.getStringExtra(EXTRA_TOAST)?.takeIf { internal(intent) },
                 screen = intent.getStringExtra(EXTRA_SCREEN),
             )
             else -> null

@@ -120,22 +120,38 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
-    /** Shared image → the same scheduled-deletion flow a fresh screenshot gets. */
+    /**
+     * Shared image → the same scheduled-deletion flow a fresh screenshot gets,
+     * once the user says so here: any app can send this intent without the share
+     * sheet, so nothing is scheduled for deletion on the intent alone.
+     */
     private fun routeImage() {
         val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-        when {
-            uri == null -> {}
-            // Deletion needs a MediaStore item; other providers (cloud photos,
-            // messaging apps) hand out URIs we can't delete later.
-            uri.authority == MediaStore.AUTHORITY ->
-                {
-                    ScreenshotNotification.handleScreenshot(this, uri)
-                    Toast.makeText(this, tr(R.string.share_cleanup_scheduled_adjust_it_from), Toast.LENGTH_LONG).show()
-                }
-            else ->
-                Toast.makeText(this, tr(R.string.share_only_gallery_images_can_be), Toast.LENGTH_LONG).show()
+        // Deletion needs a MediaStore item; other providers (cloud photos,
+        // messaging apps) hand out URIs we can't delete later.
+        if (uri == null || uri.authority != MediaStore.AUTHORITY) {
+            if (uri != null) Toast.makeText(this, tr(R.string.share_only_gallery_images_can_be), Toast.LENGTH_LONG).show()
+            finish()
+            return
         }
-        finish()
+        enableEdgeToEdge()
+        setContent {
+            QuiverTheme(dark = true, app = AppKey.Screenshots) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { finish() },
+                    title = { Text(tr(R.string.share_cleanup_title)) },
+                    text = { Text(tr(R.string.share_cleanup_body)) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton({
+                            ScreenshotNotification.handleScreenshot(this, uri)
+                            Toast.makeText(this, tr(R.string.share_cleanup_scheduled_adjust_it_from), Toast.LENGTH_LONG).show()
+                            finish()
+                        }) { Text(tr(R.string.share_cleanup_confirm)) }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton({ finish() }) { Text(tr(R.string.move_cancel)) } },
+                )
+            }
+        }
     }
 
     private fun saveNote(text: String) {
@@ -192,7 +208,8 @@ class ShareActivity : ComponentActivity() {
         startNew: Boolean = false,
         aiPrefill: String? = null,
     ) {
-        val i = Intent(this, QuiverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Through the non-exported entry: only Quiver itself may ask the shell to show a toast.
+        val i = Intent().setClassName(this, ShellCommand.INTERNAL_ENTRY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (aiPrefill != null) {
             i.action = ShellCommand.ACTION_ASK_AI
             i.putExtra(ShellCommand.EXTRA_AI_PREFILL, aiPrefill)

@@ -422,6 +422,9 @@
     <string name="share_log_expense">Log expense</string>
     <string name="share_no_amount_found_enter_it">No amount found — enter it manually</string>
     <string name="share_note_saved">Note saved</string>
+    <string name="share_cleanup_title">Clean up this image?</string>
+    <string name="share_cleanup_body">Quiver will move it to its trash after your usual delay. You can change or cancel that from the notification.</string>
+    <string name="share_cleanup_confirm">Schedule cleanup</string>
     <string name="share_only_gallery_images_can_be">Only gallery images can be scheduled for cleanup</string>
     <string name="share_record_the_amount_in_expenses">Record the amount in Expenses</string>
     <string name="share_reminder_on_your_calendar">Reminder on your calendar</string>
