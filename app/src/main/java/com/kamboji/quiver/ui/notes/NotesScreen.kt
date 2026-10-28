@@ -221,7 +221,9 @@ private fun NoteCard(note: Note, onClick: () -> Unit, onLongPress: () -> Unit) {
             Text(md, maxLines = if (note.title.isBlank()) 12 else 8, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
         }
         Text(
-            DateUtils.getRelativeTimeSpanString(note.updatedAtMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+            // Under a minute, Android says "0 minutes ago".
+            if (System.currentTimeMillis() - note.updatedAtMillis < DateUtils.MINUTE_IN_MILLIS) tr(R.string.notes_just_now)
+            else DateUtils.getRelativeTimeSpanString(note.updatedAtMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
             fontSize = 11.sp, color = colors.faint,
         )
     }
@@ -344,6 +346,23 @@ private fun NoteEditor(vm: NotesViewModel, id: Long?, onClose: () -> Unit) {
     }
     fun close() { save(); onClose() }
     BackHandler { close() }
+    // Autosave: a second after typing stops, and whenever the app leaves the screen,
+    // so a note survives the process being killed in the background.
+    LaunchedEffect(title, body, colorId) {
+        if (title.isBlank() && body.isBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(1_000)
+        save()
+    }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    // The observer outlives this composition: read the latest text through this, never stale copies.
+    val saveNow by androidx.compose.runtime.rememberUpdatedState { if (title.isNotBlank() || body.isNotBlank()) save() }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) saveNow()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     Box(Modifier.fillMaxSize().background(ground)) {
         Column(Modifier.fillMaxSize().imePadding()) {
@@ -382,7 +401,7 @@ private fun NoteEditor(vm: NotesViewModel, id: Long?, onClose: () -> Unit) {
                             onToggleCheckbox = { bodyValue = toggleCheckboxLine(bodyValue, it) },
                         )
                     } else {
-                        Text(tr(R.string.notes_nothing_to_preview_yet), color = fg.copy(alpha = 0.4f), fontSize = 16.sp)
+                        if (title.isBlank()) Text(tr(R.string.notes_nothing_to_preview_yet), color = fg.copy(alpha = 0.4f), fontSize = 16.sp)
                     }
                 } else {
                     Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {

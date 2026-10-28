@@ -400,6 +400,7 @@
     <string name="notes_no_matching_notes">No matching notes</string>
     <string name="notes_no_notes_yet">No notes yet</string>
     <string name="notes_note_deleted">Note deleted</string>
+    <string name="notes_just_now">Just now</string>
     <string name="notes_nothing_to_preview_yet">Nothing to preview yet.</string>
     <string name="notes_others">Others</string>
     <string name="notes_pin">Pin</string>
