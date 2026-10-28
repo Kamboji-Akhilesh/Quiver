@@ -98,7 +98,7 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onRace: (RouteEntit
                         Text(r.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
                         Text("${r.moveType.displayName} · ${MoveFormat.km(r.distanceM)}", fontSize = 12.sp, color = colors.dim)
                         Text(
-                            attempts.firstOrNull()?.let { tr(R.string.routes_best_x_of_y, MoveFormat.duration(it.movingMs), attempts.size) } ?: tr(R.string.routes_no_attempts),
+                            attempts.firstOrNull()?.let { tr(R.string.routes_best_x_of_y, MoveFormat.duration(Routes.timeOn(r.distanceM, it)), attempts.size) } ?: tr(R.string.routes_no_attempts),
                             fontSize = 12.5.sp, fontWeight = FontWeight.Medium, fontFamily = Mono, color = colors.text,
                         )
                     }
@@ -134,7 +134,7 @@ private fun RouteDetail(r: RouteEntity, attempts: List<MoveEntity>, onBack: () -
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp), tint = ac.on)
                     Text(
-                        attempts.firstOrNull()?.let { tr(R.string.routes_race_x, MoveFormat.duration(it.movingMs)) } ?: tr(R.string.routes_start_x, r.moveType.displayName.lowercase()),
+                        attempts.firstOrNull()?.let { tr(R.string.routes_race_x, MoveFormat.duration(Routes.timeOn(r.distanceM, it))) } ?: tr(R.string.routes_start_x, r.moveType.displayName.lowercase()),
                         color = ac.on, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     )
                 }
@@ -151,7 +151,7 @@ private fun RouteDetail(r: RouteEntity, attempts: List<MoveEntity>, onBack: () -
                     Row(Modifier.fillMaxWidth().height(48.dp).clickable { onOpen(m.id) }, verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}", Modifier.width(28.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (i == 0) ac.txt(colors.dark) else colors.dim)
                         Text(formatDate(m.startedAt), Modifier.weight(1f), fontSize = 13.sp, color = colors.text)
-                        Text(MoveFormat.duration(m.movingMs), fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = Mono, color = colors.text)
+                        Text(MoveFormat.duration(Routes.timeOn(r.distanceM, m)), fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = Mono, color = colors.text)
                     }
                     if (i < attempts.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
                 }

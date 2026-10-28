@@ -72,6 +72,8 @@ object Routes {
     private const val NEAR_M = 60.0
     private const val FOLLOW_SHARE = 0.85
     private const val LENGTH_SLACK = 0.15
+    /** At the finish, this much of the route must be behind you (sparse GPS undercounts by up to ~20%). */
+    private const val FINISH_SHARE = 0.75
 
     /** Does [move] follow the route [path] (lat, lon thumbnail points) of [distanceM]? */
     fun matches(path: List<Pair<Double, Double>>, distanceM: Double, type: MoveType, move: MoveEntity): Boolean {
@@ -83,9 +85,27 @@ object Routes {
         return near >= path.size * FOLLOW_SHARE
     }
 
+    /**
+     * Has a race on the route ([path], [distanceM]) reached its end? Past the full
+     * distance, or at the finish having covered most of it: GPS cuts corners.
+     */
+    fun finished(path: List<Pair<Double, Double>>, distanceM: Double, coveredM: Double, at: Fix?): Boolean {
+        if (coveredM >= distanceM) return true
+        val end = path.lastOrNull() ?: return false
+        return at != null && coveredM >= distanceM * FINISH_SHARE && metres(end, at.lat to at.lon) <= NEAR_M / 2
+    }
+
     /** Attempts at a route, fastest first. */
     fun attempts(path: List<Pair<Double, Double>>, distanceM: Double, type: MoveType, moves: List<MoveEntity>): List<MoveEntity> =
-        moves.filter { it.endedAt != null && matches(path, distanceM, type, it) }.sortedBy { it.movingMs }
+        moves.filter { it.endedAt != null && matches(path, distanceM, type, it) }.sortedBy { timeOn(distanceM, it) }
+
+    /**
+     * [move]'s time over a route of [distanceM]: as raced, or for an activity that
+     * only happened to follow it, its moving time cut to the route's share of it.
+     */
+    // ponytail: the cut assumes even pace beyond the route's end; the ±15% length match bounds the error.
+    fun timeOn(distanceM: Double, move: MoveEntity): Long =
+        move.routeMs.takeIf { it > 0 } ?: (move.movingMs * minOf(1.0, distanceM / move.distanceM.coerceAtLeast(1.0))).toLong()
 
     private fun metres(a: Pair<Double, Double>, b: Pair<Double, Double>) = TrackMath.distanceM(a.first, a.second, b.first, b.second)
 

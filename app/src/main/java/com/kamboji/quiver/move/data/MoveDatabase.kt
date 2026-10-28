@@ -45,6 +45,8 @@ data class MoveEntity(
     @ColumnInfo(defaultValue = "") val workout: String = "",
     /** Its work reps as run (Intervals.encodeLaps). */
     @ColumnInfo(defaultValue = "") val laps: String = "",
+    /** Moving time to the end of the route raced, when one was (0: none, or not raced). */
+    @ColumnInfo(defaultValue = "0") val routeMs: Long = 0,
 ) {
     val moveType: MoveType get() = MoveType.valueOf(type)
     val elapsedMs: Long get() = (endedAt ?: startedAt) - startedAt
@@ -159,7 +161,7 @@ interface StepsDao {
 }
 
 /** Separate from the screenshots database so neither needs a migration for the other. */
-@Database(entities = [MoveEntity::class, PointEntity::class, StepHour::class, RouteEntity::class], version = 4, exportSchema = false)
+@Database(entities = [MoveEntity::class, PointEntity::class, StepHour::class, RouteEntity::class], version = 5, exportSchema = false)
 abstract class MoveDatabase : RoomDatabase() {
     abstract fun dao(): MoveDao
     abstract fun steps(): StepsDao
@@ -196,9 +198,16 @@ abstract class MoveDatabase : RoomDatabase() {
             }
         }
 
+        /** v5: a raced route's own time, apart from whatever came after its end. */
+        internal val V4_TO_V5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE moves ADD COLUMN routeMs INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun get(context: Context): MoveDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, MoveDatabase::class.java, "move.db")
-                .addMigrations(V1_TO_V2, V2_TO_V3, V3_TO_V4)
+                .addMigrations(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5)
                 .build().also { instance = it }
         }
     }

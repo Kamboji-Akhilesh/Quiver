@@ -148,6 +148,7 @@ class MoveService : Service(), SensorEventListener {
     private var route: RouteEntity? = null
     private var ghost: Ghost.Profile? = null
     private var ghostDone = false
+    private var raceMs = 0L
 
     // Interval workout, timed by active time (recording, not paused) so rests end while standing still.
     private var workout: Intervals.Session? = null
@@ -196,6 +197,7 @@ class MoveService : Service(), SensorEventListener {
         route = null
         ghost = null
         ghostDone = false
+        raceMs = 0
         if (routeId != null) runBlocking(Dispatchers.IO) {
             val r = MoveDatabase.get(this@MoveService).routes().byId(routeId) ?: return@runBlocking
             route = r
@@ -347,17 +349,18 @@ class MoveService : Service(), SensorEventListener {
     private fun raceDone(live: MoveRecorder.Live) {
         val r = route ?: return
         val g = ghost
-        if (ghostDone || live.distanceM < (g?.totalM ?: r.distanceM)) return
+        if (ghostDone || !Routes.finished(r.points, r.distanceM, live.distanceM, live.track.lastOrNull())) return
         ghostDone = true
+        raceMs = live.movingMs
         val time = MoveFormat.duration(live.movingMs)
-        val bestMs = g?.ms?.last()
+        val bestMs = g?.let { Ghost.msAt(it, r.distanceM) ?: it.ms.last() }
         val text = when {
             bestMs == null -> tr(R.string.moveroute_first_x_y, r.name, time)
             live.movingMs < bestMs -> tr(R.string.moveroute_best_x_y_z, r.name, time, MoveFormat.duration(bestMs - live.movingMs))
             else -> tr(R.string.moveroute_slower_x_y_z, r.name, time, MoveFormat.duration(live.movingMs - bestMs))
         }
         getSystemService(NotificationManager::class.java).notify(
-            PR_NOTIF_ID,
+            ROUTE_NOTIF_ID,
             Notification.Builder(this, PR_CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setGroup(PR_CHANNEL)
@@ -399,7 +402,7 @@ class MoveService : Service(), SensorEventListener {
                 val w = workout
                 dao.update(
                     MoveSummary.finish(m, dao.points(m.id), System.currentTimeMillis(), finishedSteps, weight)
-                        .copy(workout = w?.plan?.encode().orEmpty(), laps = w?.let { Intervals.encodeLaps(it.laps) }.orEmpty()),
+                        .copy(workout = w?.plan?.encode().orEmpty(), laps = w?.let { Intervals.encodeLaps(it.laps) }.orEmpty(), routeMs = raceMs),
                 )
             } else {
                 dao.delete(m.id)
@@ -444,7 +447,7 @@ class MoveService : Service(), SensorEventListener {
                     r.name, r.points,
                     g?.let { Ghost.gapMs(it, shownM, f.movingMs) },
                     g?.let { Ghost.positionAt(it, f.movingMs) },
-                    g?.ms?.last(),
+                    g?.let { Ghost.msAt(it, r.distanceM) ?: it.ms.last() },
                 )
             },
         )
@@ -532,6 +535,8 @@ class MoveService : Service(), SensorEventListener {
         const val NOTIFY_EVERY_MS = 3_000L
         const val PR_CHANNEL = "quiver_move_pr"
         const val PR_NOTIF_ID = 4_100_002
+        /** Its own slot, so a PR alert right after can't replace the route result. */
+        const val ROUTE_NOTIF_ID = 4_100_003
         /** Ahead/behind only once underway: at the start it's always "0:00". */
         const val GHOST_FROM_M = 20.0
     }

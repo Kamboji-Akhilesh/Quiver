@@ -43,4 +43,20 @@ class GhostTest {
         assertFalse(Routes.matches(path, 1000.0, MoveType.Run, move(5, same, 1.0, 9, MoveType.Ride)))
         assertEquals(listOf(2L, 1L), Routes.attempts(path, 1000.0, MoveType.Run, listOf(slow, fast)).map { it.id })
     }
+
+    @Test fun raceEndsAtTheFinishEvenWhenGpsCutCorners() {
+        val path = (0..10).map { it * 0.0009 to 0.0 }
+        assertTrue(Routes.finished(path, 1000.0, 1001.0, null))
+        assertTrue(Routes.finished(path, 1000.0, 900.0, Fix(0, 0.0090, 0.0001, 5f))) // 11 m from the end
+        assertFalse(Routes.finished(path, 1000.0, 900.0, Fix(0, 0.0080, 0.0, 5f))) // still 100 m to go
+        assertFalse(Routes.finished(path, 1000.0, 500.0, Fix(0, 0.0090, 0.0, 5f))) // a shortcut straight to the end
+    }
+
+    @Test fun aRaceIsTimedToTheRoutesEnd() {
+        val raced = move(1, "", 0.6, 3).copy(routeMs = 100_000)
+        assertEquals(100_000L, Routes.timeOn(550.0, raced))
+        // Only followed it: cut to the route's share of the distance.
+        assertEquals(165_000L, Routes.timeOn(550.0, move(2, "", 0.6, 3)))
+        assertEquals(120_000L, Routes.timeOn(550.0, move(3, "", 0.5, 2)))
+    }
 }

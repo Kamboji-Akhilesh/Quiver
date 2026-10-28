@@ -52,7 +52,7 @@ object QuiverBackup {
         JSONObject()
             .put("type", type).put("startedAt", startedAt).put("endedAt", endedAt)
             .put("distanceM", distanceM).put("movingMs", movingMs).put("elevationGainM", elevationGainM)
-            .put("steps", steps).put("calories", calories).put("splitsMs", splitsMs).put("preview", preview).put("auto", auto).put("bests", bests).put("workout", workout).put("laps", laps)
+            .put("steps", steps).put("calories", calories).put("splitsMs", splitsMs).put("preview", preview).put("auto", auto).put("bests", bests).put("workout", workout).put("laps", laps).put("routeMs", routeMs)
             // Compact rows: [t, lat, lon, accM, altM|null, speedMps|null, resumed, hr|null]
             .put("points", JSONArray().also { arr ->
                 m.points.forEach { p ->
@@ -73,7 +73,7 @@ object QuiverBackup {
             elevationGainM = o.optDouble("elevationGainM", 0.0), steps = o.optInt("steps"),
             calories = o.optInt("calories"), splitsMs = o.optString("splitsMs"), preview = o.optString("preview"),
             auto = o.optBoolean("auto"), bests = o.optString("bests"),
-            workout = o.optString("workout"), laps = o.optString("laps"),
+            workout = o.optString("workout"), laps = o.optString("laps"), routeMs = o.optLong("routeMs"),
         )
         val arr = o.optJSONArray("points") ?: JSONArray()
         val points = (0 until arr.length()).mapNotNull { i ->
