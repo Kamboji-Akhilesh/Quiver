@@ -1,5 +1,6 @@
 package com.kamboji.quiver.share
 
+import com.kamboji.quiver.Edition
 import com.kamboji.quiver.R
 
 import com.kamboji.quiver.ui.locale.tr
@@ -241,7 +242,7 @@ private fun ShareChooser(
             Spacer(Modifier.height(2.dp))
             ShareOption(Icons.AutoMirrored.Outlined.StickyNote2, tr(R.string.share_save_as_note), tr(R.string.share_keep_the_text_in_notes), Accents.Notes, onNote)
             ShareOption(Icons.Outlined.TaskAlt, tr(R.string.share_add_as_task), tr(R.string.share_reminder_on_your_calendar), Accents.Calendar, onTask)
-            ShareOption(Icons.Outlined.Payments, tr(R.string.share_log_expense), tr(R.string.share_record_the_amount_in_expenses), Accents.Expenses, onExpense)
+            if (Edition.full) ShareOption(Icons.Outlined.Payments, tr(R.string.share_log_expense), tr(R.string.share_record_the_amount_in_expenses), Accents.Expenses, onExpense)
             ShareOption(Icons.Filled.AutoAwesome, tr(R.string.share_ask_quiver_ai), tr(R.string.share_hand_it_to_the_on), Accents.Hub, onAi)
         }
     }

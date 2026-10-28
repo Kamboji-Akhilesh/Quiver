@@ -1,6 +1,7 @@
 package com.kamboji.quiver.ui.shell
 
 
+import com.kamboji.quiver.Edition
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
@@ -52,7 +53,7 @@ class QuiverActivity : ComponentActivity() {
         // Self-heal screenshot monitoring: the OS kills the service on app
         // updates and aggressive battery managers kill it at will, so restart
         // it (if not paused) every time the app is opened.
-        ScreenshotService.startIfEnabled(this)
+        if (Edition.full) ScreenshotService.startIfEnabled(this)
     }
 
     // singleTask: a shortcut/share launch while the app is alive lands here.

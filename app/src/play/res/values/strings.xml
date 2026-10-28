@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play edition wording: the same strings as src/main, without Expenses, Focus
+     and Screenshots (which this edition doesn't have). -->
+<resources>
+    <string name="widget_quick_actions_desc">New note, task, or speak to Quiver AI</string>
+    <string name="onboarding_p1_body">Calendar, notes, currency and Move — small tools glued together by one assistant. No accounts, no cloud: your data never leaves this device.</string>
+    <string name="onboarding_p2_body">Quiver rings you for reminders and tracks your walks, runs and rides. Android needs your OK before any of that can show up.</string>
+    <string name="ai_ask_me_anything_or_tell">Ask me anything, or tell me to do it — “add a note”, “remind me tomorrow evening”, “what\'s USD to INR”. Tasks keep running even if you close the app.</string>
+    <string name="hub_notes_calendar_expenses_alerts_one">Notes, calendar, alerts &amp; activities → one encrypted file</string>
+    <string name="hub_nothing_yet_clean_a_screenshot">Nothing yet — add an event, a note or an activity to see it here.</string>
+    <string name="brief_setting_off">Your calendar and the week\'s activity in one notification</string>
+</resources>

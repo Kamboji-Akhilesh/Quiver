@@ -1,5 +1,6 @@
 package com.kamboji.quiver.appfunctions
 
+import com.kamboji.quiver.Edition
 import androidx.appfunctions.AppFunctionContext
 import androidx.appfunctions.AppFunctionSerializable
 import androidx.appfunctions.service.AppFunction
@@ -105,6 +106,7 @@ class QuiverAppFunctions {
         category: String,
         note: String,
     ): LoggedExpense = withContext(Dispatchers.IO) {
+        if (!Edition.full) throw UnsupportedOperationException("Expenses isn't part of this edition of Quiver")
         val paise = ExpenseMath.toPaise(amount)
             ?: throw IllegalArgumentException("Amount must be a positive number of rupees")
         val cat = ExpenseCategory.parse(category)

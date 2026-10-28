@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ui.hub
 
+import com.kamboji.quiver.Edition
 import android.content.Context
 import com.kamboji.quiver.ui.theme.AppKey
 
@@ -10,7 +11,7 @@ class HubPrefs(context: Context) {
     fun dashboardApps(): List<AppKey> {
         val raw = prefs.getString(KEY, null) ?: return DEFAULT
         return raw.split(",").mapNotNull { runCatching { AppKey.valueOf(it) }.getOrNull() }
-            .filter { it != AppKey.Hub }
+            .filter { it != AppKey.Hub && Edition.has(it) }
             .ifEmpty { DEFAULT }
     }
 
@@ -31,6 +32,6 @@ class HubPrefs(context: Context) {
     private companion object {
         const val KEY = "dashboard_apps"
         const val KEY_PINNED = "pinned_apps"
-        val DEFAULT = listOf(AppKey.Screenshots, AppKey.Calendar)
+        val DEFAULT = listOf(AppKey.Screenshots, AppKey.Calendar, AppKey.Move).filter(Edition::has).take(2)
     }
 }

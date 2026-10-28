@@ -16,7 +16,7 @@ class QuiverApplication : Application() {
         super.onCreate()
         Strings.attach(this)
         ThemeSettings.init(this)
-        FocusGate.sync(this)
+        if (Edition.full) FocusGate.sync(this)
         Steps.start(this)
     }
 }

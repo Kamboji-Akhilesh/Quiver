@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ui.settings
 
+import com.kamboji.quiver.Edition
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -126,19 +127,22 @@ fun SettingsScreen(state: QuiverState) {
             Spacer(Modifier.height(6.dp))
             SectionLabel(tr(R.string.settings_permissions))
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
-                GrantRow(tr(R.string.settings_perm_sms), tr(R.string.settings_perm_sms_sub), grants.sms, true) {
-                    if (grants.sms) openAppSettings(context) else ask.launch(Manifest.permission.READ_SMS)
+                // Bank SMS, payment notifications and usage access belong to Expenses and Focus (full edition).
+                if (Edition.full) {
+                    GrantRow(tr(R.string.settings_perm_sms), tr(R.string.settings_perm_sms_sub), grants.sms, true) {
+                        if (grants.sms) openAppSettings(context) else ask.launch(Manifest.permission.READ_SMS)
+                    }
+                    GrantRow(tr(R.string.settings_perm_notifications), tr(R.string.settings_perm_notifications_sub), grants.notifications, true) {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    }
+                    GrantRow(tr(R.string.settings_perm_usage), tr(R.string.settings_perm_usage_sub), grants.usage, true) {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                    }
                 }
-                GrantRow(tr(R.string.settings_perm_notifications), tr(R.string.settings_perm_notifications_sub), grants.notifications, true) {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                }
-                GrantRow(tr(R.string.settings_perm_usage), tr(R.string.settings_perm_usage_sub), grants.usage, true) {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-                }
-                GrantRow(tr(R.string.settings_perm_activity), tr(R.string.settings_perm_activity_sub), grants.activity, true) {
+                GrantRow(tr(R.string.settings_perm_activity), tr(R.string.settings_perm_activity_sub), grants.activity, Edition.full) {
                     if (grants.activity) openAppSettings(context) else ask.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                 }
-                GrantRow(tr(R.string.settings_perm_banksafe), tr(R.string.settings_perm_banksafe_sub), grants.bankSafe, false) {
+                if (Edition.full) GrantRow(tr(R.string.settings_perm_banksafe), tr(R.string.settings_perm_banksafe_sub), grants.bankSafe, false) {
                     // Its setup (usage access + a one-time adb grant) lives on the Focus screen.
                     state.settingsOpen = false
                     state.go(AppKey.Focus)

@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ui.shell
 
+import com.kamboji.quiver.Edition
 import com.kamboji.quiver.ui.theme.Body
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -103,7 +104,7 @@ import java.time.ZoneId
 @Composable
 fun Launcher(state: QuiverState) {
     val colors = Quiver.colors
-    val apps = listOf(AppKey.Screenshots, AppKey.Calendar, AppKey.Focus, AppKey.Notes, AppKey.Expenses, AppKey.Move, AppKey.Currency)
+    val apps = listOf(AppKey.Screenshots, AppKey.Calendar, AppKey.Focus, AppKey.Notes, AppKey.Expenses, AppKey.Move, AppKey.Currency).filter(Edition::has)
     Column(
         Modifier.fillMaxSize().background(colors.bg).statusBarsPadding()
             .clickable(remember { MutableInteractionSource() }, null) {}
@@ -162,7 +163,8 @@ fun SearchOverlay(state: QuiverState) {
             SearchAction(tr(R.string.shell_add_an_expense), Icons.Outlined.Payments, AppKey.Expenses, Accents.Expenses),
             SearchAction(tr(R.string.shell_open_deletion_history), Icons.Outlined.History, AppKey.Screenshots, Accents.Screenshots, "history"),
         )
-    }
+    }.filter { Edition.has(it.app) }
+
     val filtered = actions.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
 
     // Everything else Quiver holds: the text inside screenshots, and notes.
@@ -175,7 +177,7 @@ fun SearchOverlay(state: QuiverState) {
         kotlinx.coroutines.delay(180)
         withContext(Dispatchers.IO) {
             val dao = AppDatabase.getDatabase(context).screenshotTextDao()
-            shots = ScreenshotSearch.rank(q, dao.candidates(ScreenshotSearch.likeArg(q))).take(3)
+            shots = if (Edition.full) ScreenshotSearch.rank(q, dao.candidates(ScreenshotSearch.likeArg(q))).take(3) else emptyList()
             notes = NotesStore(context).getAll()
                 .filter { it.title.contains(q, ignoreCase = true) || it.body.contains(q, ignoreCase = true) }
                 .sortedByDescending { it.updatedAtMillis }.take(3)

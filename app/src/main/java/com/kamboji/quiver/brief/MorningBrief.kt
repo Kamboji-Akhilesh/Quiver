@@ -1,5 +1,6 @@
 package com.kamboji.quiver.brief
 
+import com.kamboji.quiver.Edition
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -106,13 +107,14 @@ object MorningBrief {
                 if (e.allDay || e.isTask) e.title
                 else "${e.title} ${Instant.ofEpochMilli(e.startMillis).atZone(zone).toLocalTime().format(timeFmt)}"
             }
-        val spent = ExpenseStore(context).getAll()
+        // Spend and screen time come from Expenses and Focus, which only the full edition has.
+        val spent = if (!Edition.full) 0L else ExpenseStore(context).getAll()
             .filter { Instant.ofEpochMilli(it.atMillis).atZone(zone).toLocalDate() == yesterday }
             .sumOf { it.amountPaise }
-        val screen = if (FocusGate.hasUsageAccess(context)) ScreenTime.forDay(context, yesterday).sumOf { it.second } else null
+        val screen = if (Edition.full && FocusGate.hasUsageAccess(context)) ScreenTime.forDay(context, yesterday).sumOf { it.second } else null
         val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(zone).toInstant().toEpochMilli()
         val metres = MoveDatabase.get(context).dao().distanceSince(weekStart).first()
-        return Inputs(agenda, spent, screen, FocusPrefs(context).blockedOn(yesterday), metres / 1000)
+        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000)
     }
 
     internal fun post(context: Context, lines: List<String>) {

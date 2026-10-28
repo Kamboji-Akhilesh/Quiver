@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ui.hub
 
+import com.kamboji.quiver.Edition
 import androidx.compose.material.icons.outlined.GridView
 import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
@@ -186,14 +187,15 @@ fun HubScreen(state: QuiverState) {
     }
     val dashApps = remember { mutableStateListOf<AppKey>().also { it.addAll(hubPrefs.dashboardApps().take(HOME_MAX)) } }
     var showAddPicker by remember { mutableStateOf(false) }
-    val allApps = listOf(AppKey.Screenshots, AppKey.Currency, AppKey.Calendar, AppKey.Notes, AppKey.Expenses, AppKey.Focus, AppKey.Move)
+    val allApps = listOf(AppKey.Screenshots, AppKey.Currency, AppKey.Calendar, AppKey.Notes, AppKey.Expenses, AppKey.Focus, AppKey.Move).filter(Edition::has)
 
     // Only hit the currency API if its tile is actually on the dashboard.
     val currencyOnDash = AppKey.Currency in dashApps
     LaunchedEffect(currencyOnDash) { if (currencyOnDash) curVm.ensureLoaded() }
     val dao = remember { AppDatabase.getDatabase(context).historyDao() }
-    val trash by remember { dao.getAllHistory() }.collectAsState(emptyList())
-    val monitoring = remember(trash.size) { SettingsManager.isServiceEnabled(context) }
+    // The play edition has no Screenshots: no trash, nothing monitored.
+    val trash by remember { if (Edition.full) dao.getAllHistory() else kotlinx.coroutines.flow.flowOf(emptyList()) }.collectAsState(emptyList())
+    val monitoring = remember(trash.size) { Edition.full && SettingsManager.isServiceEnabled(context) }
     val converter by curVm.converter.collectAsState()
     val curList = (converter as? Ui.Data)?.value?.data ?: emptyList()
     val curRate = curVm.rateOf(curVm.to, curList)
@@ -276,13 +278,13 @@ fun HubScreen(state: QuiverState) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            QuickAction(stringResource(R.string.qa_clean), Icons.Outlined.Image, Accents.Screenshots) { state.go(AppKey.Screenshots) }
+            if (Edition.has(AppKey.Screenshots)) QuickAction(stringResource(R.string.qa_clean), Icons.Outlined.Image, Accents.Screenshots) { state.go(AppKey.Screenshots) }
             QuickAction(stringResource(R.string.qa_convert), Icons.Outlined.SwapHoriz, Accents.Currency) { state.go(AppKey.Currency) }
             QuickAction(stringResource(R.string.qa_new_event), Icons.Filled.Add, Accents.Calendar) { state.go(AppKey.Calendar); state.calendarStartNew = true }
             QuickAction(stringResource(R.string.qa_new_note), Icons.AutoMirrored.Outlined.StickyNote2, Accents.Notes) { state.go(AppKey.Notes); state.notesStartNew = true }
-            QuickAction(stringResource(R.string.qa_add_expense), Icons.Outlined.Payments, Accents.Expenses) { state.go(AppKey.Expenses); state.expensesStartNew = true }
+            if (Edition.has(AppKey.Expenses)) QuickAction(stringResource(R.string.qa_add_expense), Icons.Outlined.Payments, Accents.Expenses) { state.go(AppKey.Expenses); state.expensesStartNew = true }
             QuickAction(tr(R.string.qa_start_run), Icons.AutoMirrored.Outlined.DirectionsRun, Accents.Move) { state.go(AppKey.Move) }
-            QuickAction(tr(R.string.qa_screen_time), Icons.Outlined.SelfImprovement, Accents.Focus) { state.go(AppKey.Focus) }
+            if (Edition.has(AppKey.Focus)) QuickAction(tr(R.string.qa_screen_time), Icons.Outlined.SelfImprovement, Accents.Focus) { state.go(AppKey.Focus) }
             QuickAction(stringResource(R.string.qa_ask_ai), Icons.Filled.AutoAwesome, Accents.Hub) { state.closeOverlays(); state.aiOpen = true }
         }
 

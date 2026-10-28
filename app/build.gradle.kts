@@ -56,6 +56,22 @@ android {
         buildConfig = true
     }
 
+    // Two editions from one codebase (see Edition.kt):
+    //  - full: every mini-app; installed directly, keeps the existing package.
+    //  - play: for Google Play — without Expenses (bank SMS), Focus (accessibility
+    //    service) and Screenshots (all-files access), whose permissions Play
+    //    restricts. Its manifest leaves those permissions and components out.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+        }
+        create("play") {
+            dimension = "edition"
+            applicationIdSuffix = ".play"
+        }
+    }
+
     signingConfigs {
         // Fixed, checked-in debug keystore so every build (local and CI) is
         // signed with the SAME key — required for installing updates over a

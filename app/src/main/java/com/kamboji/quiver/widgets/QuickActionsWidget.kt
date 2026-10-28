@@ -1,5 +1,6 @@
 package com.kamboji.quiver.widgets
 
+import com.kamboji.quiver.Edition
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -58,7 +59,7 @@ class QuickActionsWidget : GlanceAppWidget() {
         ) {
             Action(R.drawable.ic_shortcut_note, context.getString(R.string.widget_note), launch(ShellCommand.ACTION_NEW_NOTE))
             Action(R.drawable.ic_shortcut_task, context.getString(R.string.widget_task), launch(ShellCommand.ACTION_NEW_TASK))
-            Action(R.drawable.ic_shortcut_expense, context.getString(R.string.widget_expense), launch(ShellCommand.ACTION_ADD_EXPENSE))
+            if (Edition.full) Action(R.drawable.ic_shortcut_expense, context.getString(R.string.widget_expense), launch(ShellCommand.ACTION_ADD_EXPENSE))
             Action(R.drawable.ic_shortcut_mic, context.getString(R.string.widget_speak), launch(ShellCommand.ACTION_ASK_AI, mic = true))
         }
     }

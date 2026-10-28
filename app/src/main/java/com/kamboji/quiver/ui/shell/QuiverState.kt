@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ui.shell
 
+import com.kamboji.quiver.Edition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,8 @@ class QuiverState {
     }
 
     fun go(target: AppKey) {
+        // Deep links, shortcuts and the AI can name a mini-app this edition doesn't have.
+        if (!Edition.has(target)) return
         app = target
         screenshotsScreen = "home"
         closeOverlays()

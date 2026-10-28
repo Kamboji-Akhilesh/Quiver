@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Static launcher shortcuts (long-press the app icon). Each action is
-     translated into a one-shot ShellCommand by QuiverActivity. -->
+     translated into a one-shot ShellCommand by QuiverActivity. One copy per
+     edition: targetPackage must be that edition's application id. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="new_note"
@@ -10,7 +11,7 @@
         android:shortcutLongLabel="@string/shortcut_new_note_long">
         <intent
             android:action="com.kamboji.quiver.NEW_NOTE"
-            android:targetPackage="com.kamboji.quiver"
+            android:targetPackage="com.kamboji.quiver.play"
             android:targetClass="com.kamboji.quiver.ui.shell.QuiverActivity"/>
     </shortcut>
     <shortcut
@@ -21,18 +22,7 @@
         android:shortcutLongLabel="@string/shortcut_new_task_long">
         <intent
             android:action="com.kamboji.quiver.NEW_TASK"
-            android:targetPackage="com.kamboji.quiver"
-            android:targetClass="com.kamboji.quiver.ui.shell.QuiverActivity"/>
-    </shortcut>
-    <shortcut
-        android:shortcutId="add_expense"
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_expense"
-        android:shortcutShortLabel="@string/shortcut_add_expense"
-        android:shortcutLongLabel="@string/shortcut_add_expense_long">
-        <intent
-            android:action="com.kamboji.quiver.ADD_EXPENSE"
-            android:targetPackage="com.kamboji.quiver"
+            android:targetPackage="com.kamboji.quiver.play"
             android:targetClass="com.kamboji.quiver.ui.shell.QuiverActivity"/>
     </shortcut>
     <shortcut
@@ -43,7 +33,7 @@
         android:shortcutLongLabel="@string/shortcut_ask_ai_long">
         <intent
             android:action="com.kamboji.quiver.ASK_AI"
-            android:targetPackage="com.kamboji.quiver"
+            android:targetPackage="com.kamboji.quiver.play"
             android:targetClass="com.kamboji.quiver.ui.shell.QuiverActivity"/>
     </shortcut>
 </shortcuts>

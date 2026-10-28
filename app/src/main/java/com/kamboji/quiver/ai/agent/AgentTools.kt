@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ai.agent
 
+import com.kamboji.quiver.Edition
 import android.content.Context
 import com.kamboji.quiver.calendar.alert.AlertScheduler
 import com.kamboji.quiver.calendar.data.AlertLead
@@ -60,7 +61,7 @@ class AgentTools(private val app: Context) {
     val tools: List<AgentTool> = listOf(
         SearchWeb(), AddNote(), AppendNote(), AddTask(), AddEvent(), CheckTrash(), GetRate(), Convert(),
         ListAgenda(), ReadNote(), AddExpense(), ListExpenses(), SearchScreenshots(), AddRateAlert(),
-    )
+    ).filter { Edition.full || it !is CheckTrash && it !is AddExpense && it !is ListExpenses && it !is SearchScreenshots }
 
     fun byName(name: String): AgentTool? = tools.firstOrNull { it.name == name.trim() }
 

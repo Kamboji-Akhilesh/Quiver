@@ -1,5 +1,6 @@
 package com.kamboji.quiver.screenshots.receiver
 
+import com.kamboji.quiver.Edition
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,10 +21,12 @@ class BootReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 Log.d("SS_APP", "BootReceiver: ${intent.action} — restoring monitoring")
-                ScreenshotService.startIfEnabled(context)
-                // Re-arm the periodic trash cleanup as well.
-                CleanupWorker.schedule(context)
-                FocusGate.sync(context)
+                if (Edition.full) {
+                    ScreenshotService.startIfEnabled(context)
+                    // Re-arm the periodic trash cleanup as well.
+                    CleanupWorker.schedule(context)
+                    FocusGate.sync(context)
+                }
                 // Activity-recognition registrations don't survive reboots or updates.
                 Steps.start(context)
             }
