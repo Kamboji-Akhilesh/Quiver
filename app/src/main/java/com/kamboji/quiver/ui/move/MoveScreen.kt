@@ -105,7 +105,6 @@ import com.kamboji.quiver.move.MoveRecovery
 import com.kamboji.quiver.move.MoveSummary
 import com.kamboji.quiver.move.MoveType
 import com.kamboji.quiver.move.WeekReport
-import com.kamboji.quiver.move.Intervals
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material.icons.outlined.History
@@ -187,7 +186,7 @@ fun MoveScreen(state: QuiverState) {
         showRoutes -> {
             BackHandler { showRoutes = false }
             RoutesScreen(onBack = { showRoutes = false }, onOpen = { detailId = it }) { r ->
-                if (live == null) starter(r.moveType, r.id, null) else state.toast(tr(R.string.routes_finish_first), ToastKind.Info)
+                if (live == null) starter(r.moveType, r.id) else state.toast(tr(R.string.routes_finish_first), ToastKind.Info)
             }
         }
         showRecords -> {
@@ -202,16 +201,16 @@ fun MoveScreen(state: QuiverState) {
 
 /** Asks for what recording needs (precise location; steps and notifications where they apply), then starts; optionally racing a route. */
 @Composable
-internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?, Intervals.Plan?) -> Unit {
+internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?) -> Unit {
     val context = LocalContext.current
-    var pending by remember { mutableStateOf<Triple<MoveType, Long?, Intervals.Plan?>?>(null) }
+    var pending by remember { mutableStateOf<Pair<MoveType, Long?>?>(null) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        val (type, route, plan) = pending ?: return@rememberLauncherForActivityResult
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type, route, plan)
+        val (type, route) = pending ?: return@rememberLauncherForActivityResult
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type, route)
         else state.toast(tr(R.string.move_precise_location_is_needed_to), ToastKind.Info)
     }
-    return { type, route, plan ->
-        pending = Triple(type, route, plan)
+    return { type, route ->
+        pending = type to route
         permissions.launch(
             buildList {
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -257,8 +256,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
     var type by remember { mutableStateOf(prefs.lastType) }
 
     val starter = rememberMoveStarter(state)
-    var plan by remember { mutableStateOf(Intervals.decode(prefs.workout)) }
-    fun start() = starter(type, null, plan)
+    fun start() = starter(type, null)
     // From the quick-start widget: pick the type and go (asking for permissions first if needed).
     LaunchedEffect(state.moveStartType) {
         val wanted = state.moveStartType ?: return@LaunchedEffect
@@ -266,8 +264,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
         val t = runCatching { MoveType.valueOf(wanted) }.getOrNull() ?: return@LaunchedEffect
         type = t
         prefs.lastType = t
-        // The widget is a quick, free start: no workout.
-        if (MoveRecorder.live.value == null) starter(t, null, null)
+        if (MoveRecorder.live.value == null) start()
     }
 
 
@@ -294,12 +291,11 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp), tint = ac.on)
                         Text(
-                            tr(R.string.move_start_x, type.displayName.lowercase()) + (plan?.let { " · " + MoveFormat.plan(it) } ?: ""),
+                            tr(R.string.move_start_x, type.displayName.lowercase()),
                             color = ac.on, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         )
                     }
                 }
-                WorkoutPicker(plan) { plan = it; prefs.workout = it?.encode().orEmpty() }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -654,7 +650,6 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
             guide = live.ghost?.path, ghost = live.ghost?.at,
         )
         live.ghost?.let { g -> GhostBar(g, live) }
-        live.interval?.let { IntervalBar(it) }
         Column(
             Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -706,23 +701,6 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
         tr(R.string.move_discard_this_x, live.type.displayName.lowercase()), tr(R.string.move_it_won_t_be_saved), tr(R.string.move_discard),
         onDismiss = { confirmDiscard = false },
     ) { confirmDiscard = false; MoveRecorder.discard(context) }
-}
-
-/** The interval workout: which rep, work or rest, and what's left of it. */
-@Composable
-private fun IntervalBar(s: Intervals.Status) {
-    val colors = Quiver.colors
-    val ac = Accents.Move
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (s.working && !s.done) ac.a else colors.surf).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            MoveFormat.interval(s), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Mono,
-            color = if (s.working && !s.done) ac.on else colors.text,
-        )
-    }
 }
 
 /** Racing a route: the gap to your best attempt, green ahead and red behind. */
@@ -919,31 +897,6 @@ private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onB
                             Text(MoveFormat.duration(e.ms), fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = Mono, color = colors.text)
                         }
                         if (i < efforts.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
-                    }
-                }
-            }
-
-            val laps = remember(move) { Intervals.decodeLaps(move.laps) }
-            Intervals.decode(move.workout)?.takeIf { laps.isNotEmpty() }?.let { p ->
-                Spacer(Modifier.height(18.dp))
-                SectionLabel(tr(R.string.workout_section), trailing = { Text(MoveFormat.plan(p), fontSize = 12.5.sp, fontFamily = Mono, color = colors.dim) })
-                Spacer(Modifier.height(4.dp))
-                Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    val fastest = laps.minOf { if (p.workM != null) it.ms.toDouble() else -it.metres }
-                    laps.forEachIndexed { i, lap ->
-                        val best = (if (p.workM != null) lap.ms.toDouble() else -lap.metres) == fastest && laps.size > 1
-                        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr(R.string.workout_rep_n, i + 1), Modifier.weight(1f), fontSize = 14.sp, color = colors.text)
-                            Text(
-                                MoveFormat.rate(type, lap.metres, lap.ms), fontSize = 13.sp, fontFamily = Mono, color = colors.dim,
-                                modifier = Modifier.padding(end = 14.dp),
-                            )
-                            Text(
-                                if (p.workM != null) MoveFormat.duration(lap.ms) else "%.0f m".format(lap.metres), fontSize = 14.sp,
-                                fontWeight = if (best) FontWeight.Bold else FontWeight.Medium, fontFamily = Mono,
-                                color = if (best) ac.txt(colors.dark) else colors.text,
-                            )
-                        }
                     }
                 }
             }

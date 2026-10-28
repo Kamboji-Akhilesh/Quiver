@@ -13,14 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.DropdownMenu
@@ -29,11 +23,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,64 +40,12 @@ import androidx.compose.ui.window.Dialog
 import com.kamboji.quiver.R
 import com.kamboji.quiver.move.HealthSync
 import com.kamboji.quiver.move.HeartRate
-import com.kamboji.quiver.move.Intervals
-import com.kamboji.quiver.move.MoveFormat
 import com.kamboji.quiver.move.MovePrefs
 import com.kamboji.quiver.ui.components.Pill
 import com.kamboji.quiver.ui.locale.tr
 import com.kamboji.quiver.ui.theme.Accents
 import com.kamboji.quiver.ui.theme.Display
-import com.kamboji.quiver.ui.theme.Mono
 import com.kamboji.quiver.ui.theme.Quiver
-
-/**
- * Interval training, optional: off it's one small "+ Intervals" chip; on, it
- * names the workout with a cross to drop it. Reps of hard effort with rests
- * between, and the voice says when to go and when to ease off.
- */
-@Composable
-internal fun WorkoutPicker(plan: Intervals.Plan?, onPick: (Intervals.Plan?) -> Unit) {
-    val colors = Quiver.colors
-    val ac = Accents.Move
-    var open by remember { mutableStateOf(false) }
-    var custom by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box {
-            val shape = RoundedCornerShape(10.dp)
-            Row(
-                Modifier.heightIn(min = 36.dp).clip(shape)
-                    .background(if (plan != null) ac.glow.copy(alpha = 0.12f) else Color.Transparent)
-                    .border(1.dp, if (plan != null) ac.txt(colors.dark) else colors.border, shape)
-                    .clickable { open = true }.padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Outlined.Timer, null, Modifier.size(16.dp), tint = if (plan != null) ac.txt(colors.dark) else colors.dim)
-                Text(
-                    plan?.let { tr(R.string.workout_on_x, MoveFormat.plan(it)) } ?: tr(R.string.workout_add),
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (plan != null) ac.txt(colors.dark) else colors.dim,
-                )
-            }
-            DropdownMenu(open, { open = false }, containerColor = colors.surf) {
-                Text(
-                    tr(R.string.workout_explain), fontSize = 12.sp, color = colors.dim, lineHeight = 16.sp,
-                    modifier = Modifier.width(260.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                @Composable
-                fun item(label: String, chosen: Boolean, onClick: () -> Unit) = DropdownMenuItem(
-                    text = { Text(label, color = if (chosen) ac.txt(colors.dark) else colors.text, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal) },
-                    onClick = { open = false; onClick() },
-                )
-                Intervals.presets.forEach { p -> item(MoveFormat.plan(p), p == plan) { onPick(p) } }
-                item(tr(R.string.workout_custom), plan != null && plan !in Intervals.presets) { custom = true }
-            }
-        }
-        if (plan != null) Box(
-            Modifier.size(32.dp).clip(CircleShape).clickable { onPick(null) },
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.Close, tr(R.string.workout_remove), Modifier.size(16.dp), tint = colors.dim) }
-    }
-    if (custom) CustomWorkoutDialog(plan ?: Intervals.presets.first(), onDismiss = { custom = false }) { custom = false; onPick(it) }
-}
 
 /** Settings row: body weight, which calories are worked out from. */
 @Composable
@@ -153,60 +95,6 @@ private fun SettingRow(title: String, sub: String, trailing: @Composable () -> U
         }
         trailing()
     }
-}
-
-@Composable
-private fun CustomWorkoutDialog(start: Intervals.Plan, onDismiss: () -> Unit, onSave: (Intervals.Plan) -> Unit) {
-    val colors = Quiver.colors
-    var reps by remember { mutableStateOf(start.reps) }
-    var byDistance by remember { mutableStateOf(start.workM != null) }
-    var metres by remember { mutableStateOf(start.workM ?: 400) }
-    var seconds by remember { mutableStateOf(start.workS ?: 60) }
-    var rest by remember { mutableStateOf(start.restS) }
-    val plan = if (byDistance) Intervals.Plan(reps, workM = metres, restS = rest) else Intervals.Plan(reps, workS = seconds, restS = rest)
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(if (colors.flat) colors.surf else if (colors.dark) Color(0xFF14141F) else Color(0xFFFAFBFE))
-                .border(1.dp, colors.border, RoundedCornerShape(28.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(tr(R.string.workout_custom_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = colors.text)
-            Text(MoveFormat.plan(plan), fontSize = 13.sp, fontFamily = Mono, color = colors.dim)
-            Stepper(tr(R.string.workout_reps), "$reps", { reps = (reps - 1).coerceAtLeast(1) }) { reps = (reps + 1).coerceAtMost(50) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(tr(R.string.workout_by_distance), byDistance, Accents.Move, { byDistance = true }, Modifier.weight(1f))
-                Pill(tr(R.string.workout_by_time), !byDistance, Accents.Move, { byDistance = false }, Modifier.weight(1f))
-            }
-            if (byDistance) Stepper(tr(R.string.workout_work), "$metres m", { metres = (metres - 100).coerceAtLeast(100) }) { metres = (metres + 100).coerceAtMost(10_000) }
-            else Stepper(tr(R.string.workout_work), MoveFormat.duration(seconds * 1000L), { seconds = (seconds - 15).coerceAtLeast(15) }) { seconds = (seconds + 15).coerceAtMost(3600) }
-            Stepper(tr(R.string.workout_rest), MoveFormat.duration(rest * 1000L), { rest = (rest - 15).coerceAtLeast(0) }) { rest = (rest + 15).coerceAtMost(900) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(tr(R.string.move_cancel), false, Accents.Move, onDismiss, Modifier.weight(1f))
-                Pill(tr(R.string.move_save), true, Accents.Move, { onSave(plan) }, Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    val colors = Quiver.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), fontSize = 14.sp, color = colors.text)
-        StepButton(Icons.Filled.Remove, onMinus)
-        Text(value, Modifier.width(76.dp), fontSize = 15.sp, fontFamily = Mono, color = colors.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        StepButton(Icons.Filled.Add, onPlus)
-    }
-}
-
-@Composable
-private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val colors = Quiver.colors
-    Box(
-        Modifier.size(38.dp).clip(CircleShape).border(1.dp, colors.border, CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, Modifier.size(18.dp), tint = colors.text) }
 }
 
 /**

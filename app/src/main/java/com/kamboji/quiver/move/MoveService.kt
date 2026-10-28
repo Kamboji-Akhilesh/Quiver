@@ -66,8 +66,6 @@ object MoveRecorder {
         val ghost: GhostLive? = null,
         /** From a Bluetooth sensor; null when none is connected (or it went quiet). */
         val heartRate: Int? = null,
-        /** The interval workout being followed. */
-        val interval: Intervals.Status? = null,
     )
 
     /**
@@ -87,10 +85,9 @@ object MoveRecorder {
     }
 
     /** Starts recording; with [routeId], racing that saved route's best attempt. */
-    fun start(context: Context, type: MoveType, routeId: Long? = null, workout: Intervals.Plan? = null) = send(context, ACTION_START) {
+    fun start(context: Context, type: MoveType, routeId: Long? = null) = send(context, ACTION_START) {
         putExtra(EXTRA_TYPE, type.name)
         routeId?.let { putExtra(EXTRA_ROUTE, it) }
-        workout?.let { putExtra(EXTRA_WORKOUT, it.encode()) }
     }
     fun pause(context: Context) = send(context, ACTION_PAUSE)
     fun resume(context: Context) = send(context, ACTION_RESUME)
@@ -109,7 +106,6 @@ object MoveRecorder {
     internal const val ACTION_DISCARD = "com.kamboji.quiver.move.DISCARD"
     internal const val EXTRA_TYPE = "type"
     internal const val EXTRA_ROUTE = "route"
-    internal const val EXTRA_WORKOUT = "workout"
 }
 
 /**
@@ -150,11 +146,6 @@ class MoveService : Service(), SensorEventListener {
     private var ghostDone = false
     private var raceMs = 0L
 
-    // Interval workout, timed by active time (recording, not paused) so rests end while standing still.
-    private var workout: Intervals.Session? = null
-    private var countedDown = -1
-    private var pausedTotalMs = 0L
-    private var pausedAt = 0L
 
     // Bluetooth heart rate: the latest beat and when it came.
     private var heart: HeartRate? = null
@@ -172,7 +163,6 @@ class MoveService : Service(), SensorEventListener {
             MoveRecorder.ACTION_START -> start(
                 MoveType.valueOf(intent.getStringExtra(MoveRecorder.EXTRA_TYPE) ?: MoveType.Run.name),
                 intent.getLongExtra(MoveRecorder.EXTRA_ROUTE, 0).takeIf { it > 0 },
-                intent.getStringExtra(MoveRecorder.EXTRA_WORKOUT)?.let(Intervals::decode),
             )
             MoveRecorder.ACTION_PAUSE -> setPaused(true)
             MoveRecorder.ACTION_RESUME -> setPaused(false)
@@ -183,13 +173,10 @@ class MoveService : Service(), SensorEventListener {
         return START_NOT_STICKY
     }
 
-    private fun start(type: MoveType, routeId: Long?, plan: Intervals.Plan?) {
+    private fun start(type: MoveType, routeId: Long?) {
         if (move != null) return
         ensureChannel()
         prSaid.clear()
-        workout = plan?.let { Intervals.Session(it) }
-        countedDown = -1
-        pausedTotalMs = 0
         bpm = null
         MovePrefs(this).heartRateAddress?.let { addr ->
             heart = HeartRate(this, addr) { b -> bpm = b; bpmAt = SystemClock.elapsedRealtime() }.also { it.connect() }
@@ -311,39 +298,8 @@ class MoveService : Service(), SensorEventListener {
         }
     }
 
-    /** Recording time so far, leaving out manual pauses. */
-    private fun activeMs(): Long {
-        val m = move ?: return 0
-        val now = System.currentTimeMillis()
-        return now - m.startedAt - pausedTotalMs - (if (paused) now - pausedAt else 0)
-    }
-
     /** The heart rate, if the sensor spoke in the last few seconds. */
     private fun freshBpm(): Int? = bpm?.takeIf { SystemClock.elapsedRealtime() - bpmAt < 5_000 }
-
-    /** Interval cues, spoken whatever the voice setting: the workout is run by ear. */
-    private fun coach(live: MoveRecorder.Live) {
-        val w = workout ?: return
-        val cue = w.update(live.distanceM, activeMs())
-        val text = when (cue) {
-            is Intervals.Cue.Work -> {
-                val what = w.plan.workM?.let { tr(R.string.workout_metres_x, it) } ?: MoveFormat.spoken(w.plan.workS!! * 1000L)
-                tr(R.string.workout_cue_work_x_y_z, cue.rep, cue.reps, what)
-            }
-            is Intervals.Cue.Rest -> tr(R.string.workout_cue_rest_x_y_z, cue.rep, MoveFormat.spoken(cue.lap.ms), MoveFormat.spoken(cue.restS * 1000L))
-            is Intervals.Cue.Done -> tr(R.string.workout_cue_done_x_y, cue.laps.size, MoveFormat.spoken(cue.laps.sumOf { it.ms } / cue.laps.size))
-            null -> {
-                // A heads-up just before each rest ends.
-                val s = w.status(live.distanceM, activeMs())
-                if (!s.working && !s.done && (s.leftMs ?: 0) in 1..5_000 && countedDown != s.rep) {
-                    countedDown = s.rep
-                    tr(R.string.workout_cue_soon)
-                } else null
-            }
-        } ?: return
-        speak(text, "workout")
-        if (cue != null) publish(forceNotify = true)
-    }
 
     /** Past the end of the raced route: say how it went against the best, once. */
     private fun raceDone(live: MoveRecorder.Live) {
@@ -378,8 +334,6 @@ class MoveService : Service(), SensorEventListener {
     private fun setPaused(value: Boolean) {
         if (move == null || paused == value) return
         paused = value
-        val now = System.currentTimeMillis()
-        if (value) pausedAt = now else pausedTotalMs += now - pausedAt
         if (!value) resumedNext = true
         publish(forceNotify = true)
     }
@@ -399,10 +353,9 @@ class MoveService : Service(), SensorEventListener {
         runBlocking(Dispatchers.IO) {
             if (pending.isNotEmpty()) dao.insertPoints(pending)
             if (keep) {
-                val w = workout
                 dao.update(
                     MoveSummary.finish(m, dao.points(m.id), System.currentTimeMillis(), finishedSteps, weight)
-                        .copy(workout = w?.plan?.encode().orEmpty(), laps = w?.let { Intervals.encodeLaps(it.laps) }.orEmpty(), routeMs = raceMs),
+                        .copy(routeMs = raceMs),
                 )
             } else {
                 dao.delete(m.id)
@@ -440,7 +393,6 @@ class MoveService : Service(), SensorEventListener {
             accuracyM = accuracyM,
             speedMps = if (paused) null else f.currentSpeedMps,
             heartRate = freshBpm(),
-            interval = workout?.status(maxOf(shownM, f.distanceM), activeMs()),
             ghost = route?.let { r ->
                 val g = ghost
                 MoveRecorder.GhostLive(
@@ -453,7 +405,6 @@ class MoveService : Service(), SensorEventListener {
         )
         MoveRecorder.publish(live)
         if (!paused) raceDone(live)
-        if (!paused) coach(live)
         if (!paused) nudge(m.moveType, live.distanceM, f.movingMs)
         val now = SystemClock.elapsedRealtime()
         // The home-screen widget follows along, gently: every 30 s, and at once on start/pause.
@@ -465,8 +416,7 @@ class MoveService : Service(), SensorEventListener {
                 R.string.movesvc_status_x_y_z, MoveFormat.km(live.distanceM), MoveFormat.duration(f.movingMs),
                 MoveFormat.rate(m.moveType, live.distanceM, f.movingMs),
             ) + (live.ghost?.gapMs?.takeIf { live.distanceM >= GHOST_FROM_M }?.let { " · " + MoveFormat.gap(it) } ?: "") +
-                (live.heartRate?.let { " · " + tr(R.string.move_bpm_x, it) } ?: "") +
-                (live.interval?.let { " · " + MoveFormat.interval(it) } ?: "")
+                (live.heartRate?.let { " · " + tr(R.string.move_bpm_x, it) } ?: "")
             getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(m.moveType, text))
         }
     }
@@ -604,10 +554,6 @@ class MovePrefs(context: Context) {
         get() = prefs.getString("hr_name", null)
         set(v) = prefs.edit().putString("hr_name", v).apply()
 
-    /** The interval workout last picked (Intervals.Plan.encode), or empty for a free run. */
-    var workout: String
-        get() = prefs.getString("workout", "") ?: ""
-        set(v) = prefs.edit().putString("workout", v).apply()
 
     /** Put distance, time and pace on shared pictures. */
     var shareStats: Boolean
@@ -643,20 +589,6 @@ object MoveFormat {
         secPerKm?.let { tr(R.string.unit_pace, "%d:%02d".format(it / 60, it % 60)) } ?: tr(R.string.unit_pace_none)
 
     fun speed(kmh: Double): String = tr(R.string.unit_kmh, "%.1f".format(java.util.Locale.ROOT, kmh))
-
-    /** "Rep 3 of 8 · 220 m left" / "Rest · 0:45 left". */
-    fun interval(s: Intervals.Status): String = when {
-        s.done -> tr(R.string.workout_done)
-        s.working -> tr(R.string.workout_rep_x_y_z, s.rep, s.reps, s.leftM?.let { "%.0f m".format(it.coerceAtLeast(0.0)) } ?: duration((s.leftMs ?: 0).coerceAtLeast(0) + 999))
-        else -> tr(R.string.workout_rest_x, duration((s.leftMs ?: 0).coerceAtLeast(0) + 999))
-    }
-
-    /** "8 × 400 m · 90 s rest" */
-    fun plan(p: Intervals.Plan): String = tr(
-        R.string.workout_plan_x_y_z, p.reps,
-        p.workM?.let { if (it % 1000 == 0) "${it / 1000} km" else "$it m" } ?: p.workS!!.let { if (it % 60 == 0) "${it / 60} min" else "$it s" },
-        if (p.restS % 60 == 0 && p.restS > 0) "${p.restS / 60} min" else "${p.restS} s",
-    )
 
     /** Against the ghost: "0:12 ahead" / "0:12 behind". */
     fun gap(ms: Long): String = tr(if (ms >= 0) R.string.move_ghost_ahead_x else R.string.move_ghost_behind_x, duration(kotlin.math.abs(ms)))

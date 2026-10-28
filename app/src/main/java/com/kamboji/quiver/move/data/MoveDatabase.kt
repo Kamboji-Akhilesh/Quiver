@@ -41,10 +41,6 @@ data class MoveEntity(
     @ColumnInfo(defaultValue = "0") val auto: Boolean = false,
     /** Best efforts (fastest 1 km, 5 km…; see BestEfforts.encode). Empty = not computed yet. */
     @ColumnInfo(defaultValue = "") val bests: String = "",
-    /** The interval workout followed (Intervals.Plan.encode), or empty. */
-    @ColumnInfo(defaultValue = "") val workout: String = "",
-    /** Its work reps as run (Intervals.encodeLaps). */
-    @ColumnInfo(defaultValue = "") val laps: String = "",
     /** Moving time to the end of the route raced, when one was (0: none, or not raced). */
     @ColumnInfo(defaultValue = "0") val routeMs: Long = 0,
 ) {
@@ -189,11 +185,9 @@ abstract class MoveDatabase : RoomDatabase() {
             }
         }
 
-        /** v4: interval workouts and heart rate. */
+        /** v4: heart rate. */
         internal val V3_TO_V4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE moves ADD COLUMN workout TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE moves ADD COLUMN laps TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE move_points ADD COLUMN hr INTEGER")
             }
         }
