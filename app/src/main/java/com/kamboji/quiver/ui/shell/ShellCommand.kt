@@ -1,5 +1,6 @@
 package com.kamboji.quiver.ui.shell
 
+import com.kamboji.quiver.move.MoveType
 import android.content.Intent
 import com.kamboji.quiver.ui.theme.AppKey
 
@@ -52,6 +53,7 @@ data class ShellCommand(
         // already written the shared data into a store.
         const val ACTION_OPEN = "com.kamboji.quiver.OPEN"
         const val ACTION_START_MOVE = "com.kamboji.quiver.START_MOVE"
+        const val MOVE_START_ALIAS = "com.kamboji.quiver.ui.shell.MoveStartAlias"
         const val EXTRA_MOVE_TYPE = "quiver.move_type"
         const val EXTRA_TARGET = "quiver.target"
         const val EXTRA_START_NEW = "quiver.start_new"
@@ -69,7 +71,10 @@ data class ShellCommand(
                 aiPrefill = intent.getStringExtra(EXTRA_AI_PREFILL),
                 aiMic = intent.getBooleanExtra(EXTRA_AI_MIC, false),
             )
-            ACTION_START_MOVE -> ShellCommand(moveStart = intent.getStringExtra(EXTRA_MOVE_TYPE))
+            // Only through the non-exported alias (the widget): an exported entry would let any app start GPS tracking.
+            ACTION_START_MOVE -> intent.getStringExtra(EXTRA_MOVE_TYPE)
+                ?.takeIf { intent.component?.className == MOVE_START_ALIAS && it in MoveType.entries.map { t -> t.name } }
+                ?.let { ShellCommand(moveStart = it) }
             ACTION_OPEN -> ShellCommand(
                 target = intent.getStringExtra(EXTRA_TARGET)
                     ?.let { t -> AppKey.entries.firstOrNull { it.name == t } },

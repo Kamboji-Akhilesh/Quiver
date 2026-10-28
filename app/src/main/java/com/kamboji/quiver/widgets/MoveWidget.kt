@@ -39,7 +39,6 @@ import com.kamboji.quiver.move.data.MoveDatabase
 import com.kamboji.quiver.move.steps.Steps
 import com.kamboji.quiver.ui.locale.displayName
 import com.kamboji.quiver.ui.locale.tr
-import com.kamboji.quiver.ui.shell.QuiverActivity
 import com.kamboji.quiver.ui.shell.ShellCommand
 import com.kamboji.quiver.ui.theme.AppKey
 import java.time.DayOfWeek
@@ -138,7 +137,7 @@ class MoveStartWidget : GlanceAppWidget() {
     }
 
     private fun startIntent(context: Context, type: MoveType): Intent =
-        Intent(context, QuiverActivity::class.java)
+        Intent().setClassName(context, ShellCommand.MOVE_START_ALIAS)
             .setAction(ShellCommand.ACTION_START_MOVE)
             .putExtra(ShellCommand.EXTRA_MOVE_TYPE, type.name)
             // Distinct data per type so the four PendingIntents don't collapse into one.

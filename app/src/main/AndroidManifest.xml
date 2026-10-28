@@ -55,6 +55,11 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- The Move quick-start widget's only way in: not exported, so other apps can't start a recording. -->
+        <activity-alias
+            android:name=".ui.shell.MoveStartAlias"
+            android:exported="false"
+            android:targetActivity=".ui.shell.QuiverActivity" />
         <!-- Receives ACTION_SEND so shared text/images flow into Quiver: text
              becomes a note / task / expense / AI question, images get a
              scheduled screenshot cleanup. -->
