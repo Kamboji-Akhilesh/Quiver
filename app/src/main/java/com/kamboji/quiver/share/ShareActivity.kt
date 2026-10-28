@@ -120,38 +120,22 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Shared image → the same scheduled-deletion flow a fresh screenshot gets,
-     * once the user says so here: any app can send this intent without the share
-     * sheet, so nothing is scheduled for deletion on the intent alone.
-     */
+    /** Shared image → the same scheduled-deletion flow a fresh screenshot gets. */
     private fun routeImage() {
         val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-        // Deletion needs a MediaStore item; other providers (cloud photos,
-        // messaging apps) hand out URIs we can't delete later.
-        if (uri == null || uri.authority != MediaStore.AUTHORITY) {
-            if (uri != null) Toast.makeText(this, tr(R.string.share_only_gallery_images_can_be), Toast.LENGTH_LONG).show()
-            finish()
-            return
+        when {
+            uri == null -> {}
+            // Deletion needs a MediaStore item; other providers (cloud photos,
+            // messaging apps) hand out URIs we can't delete later.
+            uri.authority == MediaStore.AUTHORITY ->
+                {
+                    ScreenshotNotification.handleScreenshot(this, uri)
+                    Toast.makeText(this, tr(R.string.share_cleanup_scheduled_adjust_it_from), Toast.LENGTH_LONG).show()
+                }
+            else ->
+                Toast.makeText(this, tr(R.string.share_only_gallery_images_can_be), Toast.LENGTH_LONG).show()
         }
-        enableEdgeToEdge()
-        setContent {
-            QuiverTheme(dark = true, app = AppKey.Screenshots) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { finish() },
-                    title = { Text(tr(R.string.share_cleanup_title)) },
-                    text = { Text(tr(R.string.share_cleanup_body)) },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton({
-                            ScreenshotNotification.handleScreenshot(this, uri)
-                            Toast.makeText(this, tr(R.string.share_cleanup_scheduled_adjust_it_from), Toast.LENGTH_LONG).show()
-                            finish()
-                        }) { Text(tr(R.string.share_cleanup_confirm)) }
-                    },
-                    dismissButton = { androidx.compose.material3.TextButton({ finish() }) { Text(tr(R.string.move_cancel)) } },
-                )
-            }
-        }
+        finish()
     }
 
     private fun saveNote(text: String) {
