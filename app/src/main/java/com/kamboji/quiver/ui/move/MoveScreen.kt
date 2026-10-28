@@ -230,6 +230,13 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             }.toTypedArray(),
         )
     }
+    // From the quick-start widget: pick the type and go (asking for permissions first if needed).
+    LaunchedEffect(state.moveStartType) {
+        val wanted = state.moveStartType ?: return@LaunchedEffect
+        state.moveStartType = null
+        runCatching { MoveType.valueOf(wanted) }.getOrNull()?.let { type = it; prefs.lastType = it }
+        if (MoveRecorder.live.value == null) start()
+    }
 
 
     Column(Modifier.fillMaxSize()) {

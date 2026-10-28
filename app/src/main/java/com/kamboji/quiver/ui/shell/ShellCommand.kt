@@ -17,6 +17,8 @@ data class ShellCommand(
     val toast: String? = null,
     /** Screenshots sub-screen to land on ("history", "search"); ignored for other targets. */
     val screen: String? = null,
+    /** A Move activity type to start recording straight away (the quick-start widget). */
+    val moveStart: String? = null,
     /** Distinguishes two identical commands so the shell re-applies both. */
     val nonce: Long = System.currentTimeMillis(),
 ) {
@@ -36,6 +38,7 @@ data class ShellCommand(
             state.aiOpen = true
         }
         toast?.let { state.toast(it) }
+        moveStart?.let { state.go(AppKey.Move); state.moveStartType = it }
     }
 
     companion object {
@@ -48,6 +51,8 @@ data class ShellCommand(
         // Generic "open this screen" used by the share router after it has
         // already written the shared data into a store.
         const val ACTION_OPEN = "com.kamboji.quiver.OPEN"
+        const val ACTION_START_MOVE = "com.kamboji.quiver.START_MOVE"
+        const val EXTRA_MOVE_TYPE = "quiver.move_type"
         const val EXTRA_TARGET = "quiver.target"
         const val EXTRA_START_NEW = "quiver.start_new"
         const val EXTRA_TOAST = "quiver.toast"
@@ -64,6 +69,7 @@ data class ShellCommand(
                 aiPrefill = intent.getStringExtra(EXTRA_AI_PREFILL),
                 aiMic = intent.getBooleanExtra(EXTRA_AI_MIC, false),
             )
+            ACTION_START_MOVE -> ShellCommand(moveStart = intent.getStringExtra(EXTRA_MOVE_TYPE))
             ACTION_OPEN -> ShellCommand(
                 target = intent.getStringExtra(EXTRA_TARGET)
                     ?.let { t -> AppKey.entries.firstOrNull { it.name == t } },

@@ -21,6 +21,11 @@ object WidgetRefresher {
         scope.launch { runCatching { AgendaWidget().updateAll(app) } }
     }
 
+    fun moveChanged(context: Context) {
+        val app = context.applicationContext
+        scope.launch { runCatching { MoveWidget().updateAll(app) } }
+    }
+
     fun expensesChanged(context: Context) {
         val app = context.applicationContext
         scope.launch { runCatching { SpendWidget().updateAll(app) } }

@@ -32,6 +32,7 @@ import com.kamboji.quiver.move.data.MoveDatabase
 import com.kamboji.quiver.move.data.MoveEntity
 import com.kamboji.quiver.move.data.PointEntity
 import com.kamboji.quiver.ui.theme.AppKey
+import com.kamboji.quiver.widgets.WidgetRefresher
 import com.kamboji.quiver.widgets.openShellIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +116,7 @@ class MoveService : Service(), SensorEventListener {
     /** Live distance shown so far; the provisional head can shrink when a step is confirmed, the display never does. */
     private var shownM = 0.0
     private var lastNotifyAt = 0L
+    private var lastWidgetAt = 0L
 
     // Records for this type, loaded as the recording starts, and the PR nudges already given.
     private var prRecords: Map<Int, Long> = emptyMap()
@@ -272,6 +274,7 @@ class MoveService : Service(), SensorEventListener {
         }
         if (keep) MoveRecorder.finished.value = m.id
         MoveRecorder.publish(null)
+        WidgetRefresher.moveChanged(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -301,6 +304,8 @@ class MoveService : Service(), SensorEventListener {
         MoveRecorder.publish(live)
         if (!paused) nudge(m.moveType, live.distanceM, f.movingMs)
         val now = SystemClock.elapsedRealtime()
+        // The home-screen widget follows along, gently: every 30 s, and at once on start/pause.
+        if (forceNotify || now - lastWidgetAt > 30_000) { lastWidgetAt = now; WidgetRefresher.moveChanged(this) }
         if (forceNotify || now - lastNotifyAt > NOTIFY_EVERY_MS) {
             lastNotifyAt = now
             val text = if (paused) tr(R.string.movesvc_paused_x, MoveFormat.km(f.distanceM))

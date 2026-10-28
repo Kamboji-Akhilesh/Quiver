@@ -686,4 +686,11 @@
     <string name="movepr_in_reach_x_y">Your %1$s PR is in reach: find %2$s and it\'s yours.</string>
     <string name="movepr_near_longest_x_y">%1$s to your longest %2$s ever.</string>
     <string name="movepr_new_longest_x">That\'s your longest %1$s ever!</string>
+    <string name="widget_move_label">Move</string>
+    <string name="widget_move_desc">Steps today, the week so far, or the activity you\'re recording</string>
+    <string name="widget_move_start_label">Start an activity</string>
+    <string name="widget_move_start_desc">One tap to start a run, walk, ride or hike</string>
+    <string name="widget_move_paused">Paused</string>
+    <string name="widget_move_of_x_steps">of %1$s steps</string>
+    <string name="widget_move_week_x_y_z">%1$s km this week · %2$d of %3$d min</string>
 </resources>

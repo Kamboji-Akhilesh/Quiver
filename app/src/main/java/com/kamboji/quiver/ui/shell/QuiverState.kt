@@ -28,6 +28,8 @@ class QuiverState {
 
     /** One-shot: when true, Notes opens straight into a new-note editor on entry. */
     var notesStartNew by mutableStateOf(false)
+    /** Set by the quick-start widget: Move starts recording this type as soon as it opens. */
+    var moveStartType by mutableStateOf<String?>(null)
 
     /** One-shot: when true, Expenses opens its add-expense sheet on entry. */
     var expensesStartNew by mutableStateOf(false)
