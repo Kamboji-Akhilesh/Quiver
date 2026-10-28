@@ -76,6 +76,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -267,11 +269,10 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
                         Text(tr(R.string.move_start_x, type.displayName.lowercase()), color = ac.on, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text(
-                    tr(R.string.move_calories_use_x, "%.0f".format(weight)),
-                    fontSize = 12.sp, color = colors.faint,
-                    modifier = Modifier.clickable { weightDialog = true },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(R.string.move_calories_use_x), Modifier.weight(1f), fontSize = 12.5.sp, color = colors.dim)
+                    EditChip(tr(R.string.move_weight_x, "%.0f".format(weight))) { weightDialog = true }
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -461,16 +462,24 @@ private fun WeekCard(moves: List<MoveEntity>) {
         // Exploring goal: new ground this week; tap to change the target.
         if (r.newGroundM != null) {
             val goal = goalKm
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                    goalKm = EXPLORE_GOALS[(EXPLORE_GOALS.indexOf(goal) + 1) % EXPLORE_GOALS.size]
-                    prefs.exploreGoalKm = goalKm
-                },
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row {
-                    Text(tr(R.string.move_explore_goal), Modifier.weight(1f), fontSize = 12.5.sp, color = colors.dim)
-                    Text(tr(R.string.move_explore_x_of_y, "%.1f".format(r.newGroundM / 1000), goal), fontSize = 12.5.sp, fontFamily = Mono, color = colors.text)
+            var picking by remember { mutableStateOf(false) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr(R.string.move_explore_goal), fontSize = 12.5.sp, color = colors.dim)
+                        Text(tr(R.string.move_explore_x_of_y, "%.1f".format(r.newGroundM / 1000), goal), fontSize = 12.5.sp, fontFamily = Mono, color = colors.text)
+                    }
+                    Box {
+                        EditChip(tr(R.string.move_goal_x_km, goal)) { picking = true }
+                        androidx.compose.material3.DropdownMenu(picking, { picking = false }, containerColor = colors.surf) {
+                            EXPLORE_GOALS.forEach { km ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(tr(R.string.move_goal_x_km, km), color = if (km == goal) ac.txt(colors.dark) else colors.text, fontWeight = if (km == goal) FontWeight.Bold else FontWeight.Normal) },
+                                    onClick = { goalKm = km; prefs.exploreGoalKm = km; picking = false },
+                                )
+                            }
+                        }
+                    }
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.border)) {
                     Box(Modifier.fillMaxWidth((r.newGroundM / 1000 / goal).toFloat().coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ac.a))
@@ -483,6 +492,23 @@ private fun WeekCard(moves: List<MoveEntity>) {
         )
     }
     Spacer(Modifier.height(16.dp))
+}
+
+/** A small outlined button with a pencil, for values you can change in place. */
+@Composable
+private fun EditChip(label: String, onClick: () -> Unit) {
+    val colors = Quiver.colors
+    val ac = Accents.Move
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.heightIn(min = 36.dp).clip(shape).background(ac.glow.copy(alpha = 0.10f))
+            .border(1.dp, ac.txt(colors.dark).copy(alpha = 0.5f), shape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ac.txt(colors.dark))
+        Icon(Icons.Outlined.Edit, null, Modifier.size(14.dp), tint = ac.txt(colors.dark))
+    }
 }
 
 @Composable
