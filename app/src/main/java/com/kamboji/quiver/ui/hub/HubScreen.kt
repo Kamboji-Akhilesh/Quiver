@@ -710,7 +710,8 @@ private fun BentoTile(
     val m = meta(app)
     Box(
         modifier
-            .height(120.dp)
+            // At least 120 dp, taller when the system font is large rather than clipping the summary.
+            .heightIn(min = 120.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (colors.flat) SolidColor(colors.surf)
@@ -725,7 +726,7 @@ private fun BentoTile(
             .clickable { if (state.editMode) togglePin(state, app, hubPrefs) else state.go(app) }
             .padding(14.dp),
     ) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 92.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     Modifier.size(32.dp).clip(RoundedCornerShape(9.dp))

@@ -140,4 +140,19 @@ class QuiverBackupTest {
         assertEquals(listOf("Walk"), moves.map { it.move.type })
         assertTrue(moves.single().points.isEmpty())
     }
+
+    @Test
+    fun routesHeartRateAndRaceTimesRoundTrip() {
+        val move = com.kamboji.quiver.move.data.MoveEntity(type = "Run", startedAt = 1_000, endedAt = 61_000, distanceM = 500.0, movingMs = 60_000, routeMs = 55_000)
+        val pts = listOf(com.kamboji.quiver.move.data.PointEntity(moveId = 0, t = 1_000, lat = 12.9, lon = 77.6, accM = 4f, altM = null, speedMps = 3f, hr = 151))
+        val route = com.kamboji.quiver.move.data.RouteEntity(name = "Park loop", type = "Run", distanceM = 500.0, path = "12.9,77.6;12.91,77.61", createdAt = 5, fromMoveId = 9)
+        val back = QuiverBackup.parse(
+            QuiverBackup.export(emptyList(), emptyList(), emptyList(), moves = listOf(QuiverBackup.Move(move, pts)), routes = listOf(route)).toString(),
+        )
+        assertEquals(55_000L, back.moves.single().move.routeMs)
+        assertEquals(151, back.moves.single().points.single().hr)
+        assertEquals(route.copy(fromMoveId = 0), back.routes.single())
+        // Restoring twice adds the route once.
+        assertEquals(emptyList<Any>(), QuiverBackup.newRoutes(listOf(route), back.routes))
+    }
 }
