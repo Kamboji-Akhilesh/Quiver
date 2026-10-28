@@ -66,11 +66,15 @@ fun MoveMap(
     replayAt: Float? = null,
     /** Overrides Settings › Show place names on maps (the full-screen map's own switch). */
     labels: Boolean? = null,
+    /** A saved route to follow, drawn faintly under the track. */
+    guide: List<Pair<Double, Double>>? = null,
+    /** Where the ghost (your best on [guide]) is now. */
+    ghost: Pair<Double, Double>? = null,
 ) {
     val context = LocalContext.current
     val showLabels = labels ?: remember { MovePrefs(context).mapLabels }
     // A different tile set is a different map view, so switching labels rebuilds it.
-    key(showLabels) { RouteMap(track, follow, accent, dark, modifier, paceColours, replayAt, showLabels) }
+    key(showLabels) { RouteMap(track, follow, accent, dark, modifier, paceColours, replayAt, showLabels, guide, ghost) }
 }
 
 @Composable
@@ -83,6 +87,8 @@ private fun RouteMap(
     paceColours: Boolean,
     replayAt: Float?,
     showLabels: Boolean,
+    guide: List<Pair<Double, Double>>?,
+    ghost: Pair<Double, Double>?,
 ) {
     val map = rememberOsmMap(dark, showLabels)
     val replaying = replayAt != null
@@ -92,6 +98,10 @@ private fun RouteMap(
     val runs = remember(track, paceColours) { routeRuns(track, accent, paceColours) }
     val lines = remember(runs) { runs.map { (_, color) -> routeLine(map, color) } }
     val dot = remember { Polygon(map).apply { fillPaint.color = android.graphics.Color.WHITE; outlinePaint.color = accent.toArgb(); outlinePaint.strokeWidth = 6f } }
+    val guideLine = remember(guide) {
+        guide?.let { g -> routeLine(map, Color.Gray.copy(alpha = 0.55f).toArgb()).apply { setPoints(g.map { (lat, lon) -> GeoPoint(lat, lon) }) } }
+    }
+    val ghostDot = remember { Polygon(map).apply { fillPaint.color = 0xCC8B8F98.toInt(); outlinePaint.color = android.graphics.Color.WHITE; outlinePaint.strokeWidth = 5f } }
     val camera = remember { FloatArray(3) } // [0] smoothed heading, [1] 1 while a flyover has run (to re-fit after), [2] the view's own width
 
     Box(modifier.clipToBounds().background(sky(dark))) {
@@ -118,11 +128,16 @@ private fun RouteMap(
         ) {
             AndroidView({ map }, Modifier.fillMaxSize()) { m ->
                 val points = track.map { GeoPoint(it.lat, it.lon) }
-                if (m.overlays.size != lines.size + 1 || m.overlays.firstOrNull() !== lines.firstOrNull()) {
+                val extra = listOfNotNull(guideLine)
+                // Rebuilt when the track's lines are new (each update of a live track) or the outline changes.
+                if (m.overlays.size != extra.size + lines.size + 2 || m.overlays.firstOrNull() !== (extra + lines).firstOrNull() || m.overlays.getOrNull(extra.size) !== lines.firstOrNull()) {
                     m.overlays.clear()
+                    m.overlays += extra
                     m.overlays += lines
+                    m.overlays += ghostDot
                     m.overlays += dot
                 }
+                ghostDot.points = ghost?.let { (lat, lon) -> Polygon.pointsAsCircle(GeoPoint(lat, lon), metresPerPixel(m) * 6 * density) }.orEmpty()
                 if (replayAt != null && points.isNotEmpty()) {
                     val i = replayAt.toInt().coerceIn(0, points.lastIndex)
                     val j = minOf(i + 1, points.lastIndex)
@@ -176,6 +191,7 @@ private fun RouteMap(
                     runs.forEachIndexed { k, (range, _) -> lines[k].setPoints(points.slice(range.first until minOf(range.last + 1, points.size))) }
                     dot.points = emptyList()
                     when {
+                        points.isEmpty() && guide != null && guide.size > 1 && m.tag == null -> { m.tag = "fitted"; fit(m, guide.map { (lat, lon) -> GeoPoint(lat, lon) }) }
                         points.isEmpty() -> Unit
                         follow -> m.controller.setCenter(points.last())
                         m.tag == null && points.size > 1 -> {

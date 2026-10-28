@@ -10,6 +10,7 @@ import com.kamboji.quiver.expenses.data.ExpenseStore
 import com.kamboji.quiver.move.data.MoveDatabase
 import com.kamboji.quiver.notes.data.NotesStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -31,6 +32,7 @@ object BackupIO {
             ExpenseStore(context).getAll(),
             RateAlertStore(context).getAll(),
             dao.allFinished().map { QuiverBackup.Move(it, dao.points(it.id)) },
+            MoveDatabase.get(context).routes().all().first(),
         )
         val sealed = BackupCrypto.encrypt(doc.toString().toByteArray(), password)
         context.contentResolver.openOutputStream(uri)!!.use { it.write(sealed.toString(2).toByteArray()) }
@@ -70,6 +72,8 @@ object BackupIO {
         val dao = MoveDatabase.get(context).dao()
         val moves = QuiverBackup.newMoves(dao.allFinished(), imported.moves)
         moves.forEach { dao.insertWithPoints(it.move, it.points) }
+        val routes = MoveDatabase.get(context).routes()
+        QuiverBackup.newRoutes(routes.all().first(), imported.routes).forEach { routes.insert(it.copy(id = 0)) }
 
         Counts(notes.added.size, cal.added.size, exp.added.size, alerts.added.size, moves.size)
     }

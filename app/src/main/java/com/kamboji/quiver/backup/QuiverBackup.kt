@@ -6,6 +6,7 @@ import com.kamboji.quiver.expenses.data.Expense
 import com.kamboji.quiver.move.MoveType
 import com.kamboji.quiver.move.data.MoveEntity
 import com.kamboji.quiver.move.data.PointEntity
+import com.kamboji.quiver.move.data.RouteEntity
 import com.kamboji.quiver.notes.data.Note
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,6 +32,7 @@ object QuiverBackup {
         expenses: List<Expense>,
         rateAlerts: List<RateAlert> = emptyList(),
         moves: List<Move> = emptyList(),
+        routes: List<RouteEntity> = emptyList(),
     ): JSONObject =
         JSONObject().apply {
             put("app", "quiver")
@@ -41,18 +43,21 @@ object QuiverBackup {
             put("expenses", JSONArray().also { arr -> expenses.forEach { arr.put(it.toJson()) } })
             put("rateAlerts", JSONArray().also { arr -> rateAlerts.forEach { arr.put(it.toJson()) } })
             put("moves", JSONArray().also { arr -> moves.forEach { arr.put(moveJson(it)) } })
+            put("routes", JSONArray().also { arr ->
+                routes.forEach { arr.put(JSONObject().put("name", it.name).put("type", it.type).put("distanceM", it.distanceM).put("path", it.path).put("createdAt", it.createdAt)) }
+            })
         }
 
     private fun moveJson(m: Move): JSONObject = with(m.move) {
         JSONObject()
             .put("type", type).put("startedAt", startedAt).put("endedAt", endedAt)
             .put("distanceM", distanceM).put("movingMs", movingMs).put("elevationGainM", elevationGainM)
-            .put("steps", steps).put("calories", calories).put("splitsMs", splitsMs).put("preview", preview).put("auto", auto).put("bests", bests)
-            // Compact rows: [t, lat, lon, accM, altM|null, speedMps|null, resumed]
+            .put("steps", steps).put("calories", calories).put("splitsMs", splitsMs).put("preview", preview).put("auto", auto).put("bests", bests).put("workout", workout).put("laps", laps)
+            // Compact rows: [t, lat, lon, accM, altM|null, speedMps|null, resumed, hr|null]
             .put("points", JSONArray().also { arr ->
                 m.points.forEach { p ->
                     arr.put(JSONArray().put(p.t).put(p.lat).put(p.lon).put(p.accM.toDouble())
-                        .put(p.altM ?: JSONObject.NULL).put(p.speedMps?.toDouble() ?: JSONObject.NULL).put(p.resumed))
+                        .put(p.altM ?: JSONObject.NULL).put(p.speedMps?.toDouble() ?: JSONObject.NULL).put(p.resumed).put(p.hr ?: JSONObject.NULL))
                 }
             })
     }
@@ -68,6 +73,7 @@ object QuiverBackup {
             elevationGainM = o.optDouble("elevationGainM", 0.0), steps = o.optInt("steps"),
             calories = o.optInt("calories"), splitsMs = o.optString("splitsMs"), preview = o.optString("preview"),
             auto = o.optBoolean("auto"), bests = o.optString("bests"),
+            workout = o.optString("workout"), laps = o.optString("laps"),
         )
         val arr = o.optJSONArray("points") ?: JSONArray()
         val points = (0 until arr.length()).mapNotNull { i ->
@@ -77,6 +83,7 @@ object QuiverBackup {
                 altM = if (p.isNull(4)) null else p.getDouble(4),
                 speedMps = if (p.isNull(5)) null else p.getDouble(5).toFloat(),
                 resumed = p.optBoolean(6),
+                hr = if (p.length() > 7 && !p.isNull(7)) p.getInt(7) else null,
             ).takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
         }
         return Move(move, points)
@@ -88,6 +95,7 @@ object QuiverBackup {
         val expenses: List<Expense>,
         val rateAlerts: List<RateAlert>,
         val moves: List<Move>,
+        val routes: List<RouteEntity> = emptyList(),
     )
 
     /** Parses an exported document. Throws on anything that isn't a Quiver backup. */
@@ -105,6 +113,11 @@ object QuiverBackup {
             expenses = items("expenses", Expense::fromJson),
             rateAlerts = items("rateAlerts", RateAlert::fromJson),
             moves = items("moves", ::moveFrom).filterNotNull(),
+            routes = items("routes") { r ->
+                r.takeIf { MoveType.entries.any { it.name == r.optString("type") } }?.let {
+                    RouteEntity(name = r.optString("name"), type = r.getString("type"), distanceM = r.optDouble("distanceM", 0.0), path = r.optString("path"), createdAt = r.optLong("createdAt"), fromMoveId = 0)
+                }
+            }.filterNotNull(),
         )
     }
 
@@ -126,6 +139,10 @@ object QuiverBackup {
     /** Activities are new when no existing one has the same type and start time; ids are assigned on insert. */
     fun newMoves(existing: List<MoveEntity>, imported: List<Move>): List<Move> =
         merge(existing.map { Move(it, emptyList()) }, imported, key = { "${it.move.type}|${it.move.startedAt}" }) { it }.added
+
+    /** Routes are new when none existing has the same path; ids are assigned on insert. */
+    fun newRoutes(existing: List<RouteEntity>, imported: List<RouteEntity>): List<RouteEntity> =
+        merge(existing, imported, key = { it.path }) { it }.added
 
     private fun <T> merge(
         existing: List<T>,

@@ -105,6 +105,9 @@ import com.kamboji.quiver.move.MoveRecovery
 import com.kamboji.quiver.move.MoveSummary
 import com.kamboji.quiver.move.MoveType
 import com.kamboji.quiver.move.WeekReport
+import androidx.compose.material.icons.outlined.Route
+import com.kamboji.quiver.move.data.RouteEntity
+import com.kamboji.quiver.move.Routes
 import com.kamboji.quiver.move.TrackMath
 import com.kamboji.quiver.move.TrackTuning
 import com.kamboji.quiver.move.data.MoveDatabase
@@ -149,6 +152,8 @@ fun MoveScreen(state: QuiverState) {
     var showHeatmap by remember { mutableStateOf(false) }
     var showRecords by remember { mutableStateOf(false) }
     var showPast by remember { mutableStateOf(false) }
+    var showRoutes by remember { mutableStateOf(false) }
+    val starter = rememberMoveStarter(state)
     // While recording, the live screen is on top; back drops to the rest of Move
     // (records, past activities…) with a bar to return, and a new recording comes back to it.
     var showLive by remember { mutableStateOf(true) }
@@ -168,7 +173,7 @@ fun MoveScreen(state: QuiverState) {
         current != null && showLive -> LiveScreen(state, current) { showLive = false }
         detailId != null -> {
             BackHandler { detailId = null }
-            DetailScreen(state, detailId!!) { detailId = null }
+            DetailScreen(state, detailId!!, onRoutes = { detailId = null; showPast = false; showRecords = false; showRoutes = true }) { detailId = null }
         }
         showActivity -> ActivityScreen(onBack = { showActivity = false }) { detailId = it }
         showHeatmap -> HeatmapScreen { showHeatmap = false }
@@ -176,13 +181,42 @@ fun MoveScreen(state: QuiverState) {
             BackHandler { showPast = false }
             PastActivitiesScreen(onBack = { showPast = false }) { detailId = it }
         }
+        showRoutes -> {
+            BackHandler { showRoutes = false }
+            RoutesScreen(onBack = { showRoutes = false }, onOpen = { detailId = it }) { r ->
+                if (live == null) starter(r.moveType, r.id)
+            }
+        }
         showRecords -> {
             BackHandler { showRecords = false }
             RecordsScreen(onBack = { showRecords = false }) { detailId = it }
         }
-        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }, onPast = { showPast = true }) { detailId = it }
+        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }, onPast = { showPast = true }, onRoutes = { showRoutes = true }) { detailId = it }
     }
     if (current != null && !showLive) RecordingBar(current, Modifier.align(Alignment.BottomCenter)) { showLive = true }
+    }
+}
+
+/** Asks for what recording needs (precise location; steps and notifications where they apply), then starts; optionally racing a route. */
+@Composable
+internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?) -> Unit {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf<Pair<MoveType, Long?>?>(null) }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        val (type, route) = pending ?: return@rememberLauncherForActivityResult
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type, route)
+        else state.toast(tr(R.string.move_precise_location_is_needed_to), ToastKind.Info)
+    }
+    return { type, route ->
+        pending = type to route
+        permissions.launch(
+            buildList {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (type.countsSteps) add(Manifest.permission.ACTIVITY_RECOGNITION)
+                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            }.toTypedArray(),
+        )
     }
 }
 
@@ -208,7 +242,7 @@ private fun RecordingBar(live: MoveRecorder.Live, modifier: Modifier, onOpen: ()
 // ---------------------------------------------------------------- home
 
 @Composable
-private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onRecords: () -> Unit, onPast: () -> Unit, onOpen: (Long) -> Unit) {
+private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onRecords: () -> Unit, onPast: () -> Unit, onRoutes: () -> Unit, onOpen: (Long) -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
@@ -219,20 +253,8 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
     var weightDialog by remember { mutableStateOf(false) }
     var weight by remember { mutableStateOf(prefs.weightKg) }
 
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type)
-        else state.toast(tr(R.string.move_precise_location_is_needed_to), ToastKind.Info)
-    }
-    fun start() {
-        permissions.launch(
-            buildList {
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                if (type.countsSteps) add(Manifest.permission.ACTIVITY_RECOGNITION)
-                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-            }.toTypedArray(),
-        )
-    }
+    val starter = rememberMoveStarter(state)
+    fun start() = starter(type, null)
     // From the quick-start widget: pick the type and go (asking for permissions first if needed).
     LaunchedEffect(state.moveStartType) {
         val wanted = state.moveStartType ?: return@LaunchedEffect
@@ -298,13 +320,12 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             }
             if (moves.size > today.size) {
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().height(48.dp).glass(colors, RoundedCornerShape(14.dp)).clickable(onClick = onPast),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-                ) {
-                    Text(tr(R.string.move_past_activities_x, moves.size - today.size), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.dim)
-                }
+                NavButton(tr(R.string.move_past_activities_x, moves.size - today.size), onPast)
+            }
+            val routeCount by remember { MoveDatabase.get(context).routes().all() }.collectAsState(emptyList())
+            if (moves.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                NavButton(if (routeCount.isEmpty()) tr(R.string.routes_title) else tr(R.string.routes_x, routeCount.size), onRoutes)
             }
         }
     }
@@ -494,6 +515,19 @@ private fun WeekCard(moves: List<MoveEntity>) {
     Spacer(Modifier.height(16.dp))
 }
 
+/** A full-width row that leads to another page of Move. */
+@Composable
+private fun NavButton(label: String, onClick: () -> Unit) {
+    val colors = Quiver.colors
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).glass(colors, RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.dim)
+    }
+}
+
 /** A small outlined button with a pencil, for values you can change in place. */
 @Composable
 private fun EditChip(label: String, onClick: () -> Unit) {
@@ -619,7 +653,9 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
         MoveMap(
             live.track, follow = true, accent = ac.a, dark = colors.dark,
             modifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 20.dp).clip(RoundedCornerShape(20.dp)),
+            guide = live.ghost?.path, ghost = live.ghost?.at,
         )
+        live.ghost?.let { g -> GhostBar(g, live) }
         Column(
             Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -672,6 +708,32 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
     ) { confirmDiscard = false; MoveRecorder.discard(context) }
 }
 
+/** Racing a route: the gap to your best attempt, green ahead and red behind. */
+@Composable
+private fun GhostBar(g: MoveRecorder.GhostLive, live: MoveRecorder.Live) {
+    val colors = Quiver.colors
+    val gap = g.gapMs
+    val tint = when {
+        gap == null -> colors.dim
+        gap >= 0 -> Color(0xFF22C55E)
+        else -> Color(0xFFE5484D)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp).glass(colors, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(tint))
+        Column(Modifier.weight(1f)) {
+            Text(tr(R.string.routes_racing_x, g.route), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.text, maxLines = 1)
+            if (gap == null) Text(
+                if (g.at == null) tr(R.string.routes_first_attempt) else tr(R.string.routes_ghost_finished),
+                fontSize = 12.sp, color = colors.dim,
+            )
+        }
+        if (gap != null) Text(MoveFormat.gap(gap), fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Mono, color = tint)
+    }
+}
+
 @Composable
 private fun GpsBadge(accuracyM: Float?) {
     val colors = Quiver.colors
@@ -693,7 +755,7 @@ private fun GpsBadge(accuracyM: Float?) {
 // ---------------------------------------------------------------- detail
 
 @Composable
-private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
+private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onBack: () -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
@@ -773,6 +835,41 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
                         tr(R.string.move_new_ground_x_y, MoveFormat.km(m), (m / move.distanceM * 100).toInt().coerceIn(0, 100)),
                         fontSize = 13.sp, fontFamily = Mono, color = colors.text,
                     )
+                }
+            }
+
+            // Routes: where this sits on a saved route it follows, or save it as one.
+            if (!move.auto && track.size > 1) {
+                val routes by remember { MoveDatabase.get(context).routes().all() }.collectAsState(emptyList())
+                var naming by remember { mutableStateOf(false) }
+                val on = remember(routes, allMoves, move) {
+                    routes.firstNotNullOfOrNull { r ->
+                        val attempts = Routes.attempts(r.points, r.distanceM, r.moveType, allMoves)
+                        attempts.indexOfFirst { it.id == move.id }.takeIf { it >= 0 }?.let { Triple(r, it + 1, attempts.size) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().glass(colors).clickable { if (on != null) onRoutes() else naming = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Outlined.Route, null, Modifier.size(20.dp), tint = ac.iconColor(colors.dark))
+                    if (on != null) {
+                        Text(tr(R.string.routes_title), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                        Text(tr(R.string.routes_on_x_rank_y_z, on.first.name, on.second, on.third), fontSize = 13.sp, color = colors.text)
+                    } else {
+                        Text(tr(R.string.routes_save), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ac.txt(colors.dark))
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.dim)
+                }
+                if (naming) NameDialog(tr(R.string.routes_name), title, onDismiss = { naming = false }) { name ->
+                    naming = false
+                    scope.launch(Dispatchers.IO) {
+                        MoveDatabase.get(context).routes().insert(
+                            RouteEntity(name = name, type = move.type, distanceM = move.distanceM, path = MoveSummary.preview(track), createdAt = System.currentTimeMillis(), fromMoveId = move.id),
+                        )
+                        withContext(Dispatchers.Main) { state.toast(tr(R.string.routes_saved)) }
+                    }
                 }
             }
 
@@ -1230,7 +1327,7 @@ private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 }
 
 @Composable
-private fun ConfirmDialog(title: String, body: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmDialog(title: String, body: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val colors = Quiver.colors
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -1280,8 +1377,39 @@ private fun WeightDialog(current: Double, onDismiss: () -> Unit, onSave: (Double
     }
 }
 
+/** Asks for a name (a route's), starting from [initial]. */
+@Composable
+internal fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val colors = Quiver.colors
+    var text by remember { mutableStateOf(initial) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                .background(if (colors.flat) colors.surf else if (colors.dark) Color(0xFF14141F) else Color(0xFFFAFBFE))
+                .border(1.dp, colors.border, RoundedCornerShape(28.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = colors.text)
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(100.dp)).background(colors.surf)
+                    .border(1.dp, colors.border, RoundedCornerShape(100.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                BasicTextField(
+                    text, { text = it.take(40) }, singleLine = true,
+                    textStyle = TextStyle(color = colors.text, fontSize = 15.sp), cursorBrush = SolidColor(Accents.Move.a),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill(tr(R.string.move_cancel), false, Accents.Move, onDismiss, Modifier.weight(1f))
+                Pill(tr(R.string.move_save), true, Accents.Move, { text.trim().takeIf { it.isNotEmpty() }?.let(onSave) }, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 // Built per call so the pattern follows the phone's current locale.
-private fun formatDate(millis: Long): String =
+internal fun formatDate(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE d MMM · h:mm a", java.util.Locale.getDefault()))
 
 /** Every recorded route on one map: the paths you take most glow brightest. */
