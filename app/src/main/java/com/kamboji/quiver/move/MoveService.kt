@@ -442,6 +442,11 @@ class MovePrefs(context: Context) {
         get() = prefs.getBoolean("share_stats", true)
         set(v) = prefs.edit().putBoolean("share_stats", v).apply()
 
+    /** Weekly exploring goal: km of ground never covered before. */
+    var exploreGoalKm: Int
+        get() = prefs.getInt("explore_goal_km", 2)
+        set(v) = prefs.edit().putInt("explore_goal_km", v).apply()
+
     var lastType: MoveType
         get() = runCatching { MoveType.valueOf(prefs.getString("last_type", null) ?: "") }.getOrDefault(MoveType.Run)
         set(v) = prefs.edit().putString("last_type", v.name).apply()

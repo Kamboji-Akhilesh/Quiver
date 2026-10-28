@@ -427,12 +427,17 @@ private fun Records(moves: List<MoveEntity>, onAll: () -> Unit, onOpen: (Long) -
     Spacer(Modifier.height(16.dp))
 }
 
-/** The weekly report card: this week against last, records broken, new ground. */
+private val EXPLORE_GOALS = listOf(1, 2, 5, 10)
+
+/** The weekly report card: this week against last, records broken, and the exploring goal. */
 @Composable
 private fun WeekCard(moves: List<MoveEntity>) {
     val colors = Quiver.colors
     val ac = Accents.Move
     if (moves.isEmpty()) return
+    val context = LocalContext.current
+    val prefs = remember { MovePrefs(context) }
+    var goalKm by remember { mutableStateOf(prefs.exploreGoalKm) }
     val start = startOfWeekMillis()
     val previous = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).minusWeeks(1).toInstant().toEpochMilli()
     val ground = newGroundOf(moves)
@@ -449,11 +454,29 @@ private fun WeekCard(moves: List<MoveEntity>) {
             listOfNotNull(
                 tr(R.string.move_week_active_days_x, r.week.activeDays),
                 r.records.takeIf { it > 0 }?.let { tr(R.string.move_week_records_x, it) },
-                r.newGroundM?.takeIf { it >= 50 }?.let { tr(R.string.move_week_new_ground_x, MoveFormat.km(it)) },
                 r.week.climbM.takeIf { it >= 1 }?.let { tr(R.string.move_week_climb_x, "%.0f".format(it)) },
             ).joinToString(" · "),
             fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp,
         )
+        // Exploring goal: new ground this week; tap to change the target.
+        if (r.newGroundM != null) {
+            val goal = goalKm
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                    goalKm = EXPLORE_GOALS[(EXPLORE_GOALS.indexOf(goal) + 1) % EXPLORE_GOALS.size]
+                    prefs.exploreGoalKm = goalKm
+                },
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row {
+                    Text(tr(R.string.move_explore_goal), Modifier.weight(1f), fontSize = 12.5.sp, color = colors.dim)
+                    Text(tr(R.string.move_explore_x_of_y, "%.1f".format(r.newGroundM / 1000), goal), fontSize = 12.5.sp, fontFamily = Mono, color = colors.text)
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.border)) {
+                    Box(Modifier.fillMaxWidth((r.newGroundM / 1000 / goal).toFloat().coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ac.a))
+                }
+            }
+        }
         if (r.previous.count > 0) Text(
             tr(R.string.move_week_last_x_y, MoveFormat.km(r.previous.distanceM), r.previous.count),
             fontSize = 12.sp, color = colors.faint,

@@ -326,7 +326,8 @@
     <string name="move_week_activities">activities</string>
     <string name="move_week_active_days_x">Active %1$d of 7 days</string>
     <string name="move_week_records_x">%1$d records broken</string>
-    <string name="move_week_new_ground_x">%1$s new ground</string>
+    <string name="move_explore_goal">New ground this week</string>
+    <string name="move_explore_x_of_y">%1$s of %2$d km</string>
     <string name="move_week_climb_x">%1$s m climbed</string>
     <string name="move_week_last_x_y">Last week: %1$s in %2$d activities</string>
     <string name="move_weak_gps">Weak GPS</string>
