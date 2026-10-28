@@ -373,6 +373,16 @@ class MovePrefs(context: Context) {
         get() = prefs.getBoolean("map_labels", false)
         set(v) = prefs.edit().putBoolean("map_labels", v).apply()
 
+    /** How Move shares an activity: "card", "sticker", "map" or "video" (the share sheet remembers the last pick). */
+    var shareStyle: String
+        get() = prefs.getString("share_style", "card") ?: "card"
+        set(v) = prefs.edit().putString("share_style", v).apply()
+
+    /** Put distance, time and pace on shared pictures. */
+    var shareStats: Boolean
+        get() = prefs.getBoolean("share_stats", true)
+        set(v) = prefs.edit().putBoolean("share_stats", v).apply()
+
     var lastType: MoveType
         get() = runCatching { MoveType.valueOf(prefs.getString("last_type", null) ?: "") }.getOrDefault(MoveType.Run)
         set(v) = prefs.edit().putString("last_type", v.name).apply()

@@ -99,6 +99,14 @@ object ReplayVideo {
         }
     }
 
+    /** The window as it looks right now, full size. */
+    suspend fun snapshot(window: Window): Bitmap? {
+        val v = window.decorView
+        if (v.width == 0 || v.height == 0) return null
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        return if (copy(window, bmp, Handler(Looper.getMainLooper()))) bmp else null
+    }
+
     private suspend fun copy(window: Window, into: Bitmap, handler: Handler): Boolean =
         suspendCancellableCoroutine { cont ->
             PixelCopy.request(window, into, { result -> cont.resume(result == PixelCopy.SUCCESS) }, handler)

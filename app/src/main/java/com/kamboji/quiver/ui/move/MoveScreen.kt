@@ -1,5 +1,8 @@
 package com.kamboji.quiver.ui.move
 
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.graphics.toArgb
+import com.kamboji.quiver.ui.components.QuiverModalSheet
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
@@ -558,6 +561,8 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val dao = remember { MoveDatabase.get(context).dao() }
     var confirmDelete by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var fullAction by remember { mutableStateOf<FullAction?>(null) }
 
     val loaded by produceState<Pair<MoveEntity, List<PointEntity>>?>(null, id) {
         value = withContext(Dispatchers.IO) { dao.byId(id)?.let { it to dao.points(id) } }
@@ -584,10 +589,13 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        QvTopBar(title, ac, onBack = onBack, subtitle = formatDate(move.startedAt))
+        QvTopBar(
+            title, ac, onBack = onBack, subtitle = formatDate(move.startedAt),
+            trailing = { if (track.size > 1) QvIconButton(Icons.Outlined.Share, { sharing = true }, contentDescription = tr(R.string.move_share)) },
+        )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 150.dp)) {
             if (track.size > 1) {
-                RouteWithReplay(move, track, BestEfforts.prs(move, allMoves))
+                RouteWithReplay(move, track, BestEfforts.prs(move, allMoves), fullAction) { fullAction = null }
                 Spacer(Modifier.height(12.dp))
             }
             Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -703,7 +711,8 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
         }
     }
 
-    if (confirmDelete) ConfirmDialog(tr(R.string.move_delete_this_activity), tr(R.string.move_its_route_and_stats_are), tr(R.string.move_delete), onDismiss = { confirmDelete = false }) {
+    if (sharing) ShareSheet(move, track, onDismiss = { sharing = false }) { fullAction = it }
+        if (confirmDelete) ConfirmDialog(tr(R.string.move_delete_this_activity), tr(R.string.move_its_route_and_stats_are), tr(R.string.move_delete), onDismiss = { confirmDelete = false }) {
         confirmDelete = false
         scope.launch {
             withContext(Dispatchers.IO) { dao.delete(id) }
@@ -718,7 +727,7 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
  * the replay passes the point where a PR was set, it says so.
  */
 @Composable
-private fun RouteWithReplay(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr>) {
+private fun RouteWithReplay(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr>, fullAction: FullAction?, onFullDone: () -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val replay = rememberReplay(track, prs)
@@ -732,7 +741,7 @@ private fun RouteWithReplay(move: MoveEntity, track: List<Fix>, prs: List<BestEf
         )
         ReplayOverlay(replay)
     }
-    if (fullScreen) FullMap(move, track, prs, onClose = { fullScreen = false })
+    if (fullScreen || fullAction != null) FullMap(move, track, prs, fullAction, onClose = { fullScreen = false; onFullDone() })
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         ReplayButton(replay)
         Spacer(Modifier.weight(1f))
@@ -759,21 +768,105 @@ private fun PaceLegend() {
     }
 }
 
+/** What the full-screen map should do as it opens, when the share sheet sends there. */
+private enum class FullAction { Map, Video }
+
+/**
+ * How to share an activity: the trail alone on a story card, the trail as a
+ * transparent sticker to put over a photo, the map with the route, or the
+ * replay as a video. The pick and the stats switch are remembered.
+ */
+@Composable
+private fun ShareSheet(move: MoveEntity, track: List<Fix>, onDismiss: () -> Unit, openFull: (FullAction) -> Unit) {
+    val colors = Quiver.colors
+    val ac = Accents.Move
+    val context = LocalContext.current
+    val prefs = remember { MovePrefs(context) }
+    var style by remember { mutableStateOf(prefs.shareStyle) }
+    var stats by remember { mutableStateOf(prefs.shareStats) }
+    val scope = rememberCoroutineScope()
+    val accent = ac.a.toArgb()
+    QuiverModalSheet(onDismiss) { hide ->
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr(R.string.move_share), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = Display, color = colors.text)
+            listOf(
+                "card" to (R.string.move_share_card to R.string.move_share_card_sub),
+                "sticker" to (R.string.move_share_sticker to R.string.move_share_sticker_sub),
+                "map" to (R.string.move_share_map to R.string.move_share_map_sub),
+                "video" to (R.string.move_share_video to R.string.move_share_video_sub),
+            ).forEach { (key, labels) ->
+                val on = style == key
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, if (on) ac.txt(colors.dark) else colors.border, RoundedCornerShape(14.dp))
+                        .background(if (on) ac.a.copy(alpha = 0.10f) else Color.Transparent)
+                        .clickable { style = key }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr(labels.first), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                        Text(tr(labels.second), fontSize = 12.sp, color = colors.dim)
+                    }
+                }
+            }
+            if (style == "card" || style == "sticker") Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr(R.string.move_share_stats), Modifier.weight(1f), fontSize = 14.sp, color = colors.text)
+                QvToggle(stats, { stats = !stats }, ac)
+            }
+            Box(
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(ac.a).clickable {
+                    prefs.shareStyle = style
+                    prefs.shareStats = stats
+                    when (style) {
+                        "map" -> { hide(); openFull(FullAction.Map) }
+                        "video" -> { hide(); openFull(FullAction.Video) }
+                        else -> scope.launch {
+                            val bmp = withContext(Dispatchers.Default) { ShareImage.trail(context, move, track, accent, sticker = style == "sticker", stats = stats) }
+                            withContext(Dispatchers.IO) { ShareImage.share(context, bmp, "quiver-${style}-${move.id}") }
+                            hide()
+                        }
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) { Text(tr(R.string.move_share), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = ac.on) }
+        }
+    }
+}
+
 /**
  * The route on a full-screen map: pinch and pan, place names on to zoom in
  * further, the flyover replay, and Save video — which plays the replay once
  * with the controls hidden and records it to Movies/Quiver.
  */
 @Composable
-private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr>, onClose: () -> Unit) {
+private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr>, action: FullAction?, onClose: () -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
     var labels by remember { mutableStateOf(MovePrefs(context).mapLabels) }
     val replay = rememberReplay(track, prs)
     var recording by remember { mutableStateOf(false) }
+    var shareVideo by remember { mutableStateOf(false) }
+    var capturing by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = { if (!recording) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        // Shares the map as it looks now, with the buttons hidden for the moment of the picture.
+        suspend fun shareMap() {
+            window ?: return
+            capturing = true
+            delay(250)
+            val shot = ReplayVideo.snapshot(window)
+            capturing = false
+            if (shot != null) withContext(Dispatchers.IO) { ShareImage.share(context, shot, "quiver-map-${move.id}") }
+        }
+        // Opened from the share sheet: give the map a moment to load its tiles, then share.
+        LaunchedEffect(action) {
+            when (action) {
+                FullAction.Map -> { delay(3_500); shareMap() }
+                FullAction.Video -> { delay(2_000); shareVideo = true; recording = true }
+                null -> Unit
+            }
+        }
         LaunchedEffect(recording) {
             if (!recording || window == null) return@LaunchedEffect
             replay.restart()
@@ -785,6 +878,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                 endedAt != 0L && System.currentTimeMillis() - endedAt > 1_500 || !replay.playing && !replay.ended
             }
             recording = false
+            if (uri != null && shareVideo) { shareVideo = false; ShareImage.send(context, uri, "video/mp4"); return@LaunchedEffect }
             android.widget.Toast.makeText(
                 context,
                 if (uri != null) tr(R.string.move_video_saved) else tr(R.string.move_video_failed),
@@ -794,14 +888,16 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = replay.at, labels = labels)
             ReplayOverlay(replay, top = if (recording) 16.dp else 76.dp)
-            // Controls stay out of the saved video.
-            if (!recording) {
+            // Controls stay out of the saved video and shared pictures.
+            if (!recording && !capturing) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     QvIconButton(Icons.Filled.Close, onClose, contentDescription = tr(R.string.calendar_close))
                     Spacer(Modifier.weight(1f))
+                    val scope = rememberCoroutineScope()
+                    QvIconButton(Icons.Outlined.Share, { scope.launch { shareMap() } }, contentDescription = tr(R.string.move_share))
                     Row(
                         Modifier.height(40.dp).glass(colors, RoundedCornerShape(12.dp)).clickable { labels = !labels }.padding(start = 12.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -668,4 +668,14 @@
     <string name="move_past_activities">Past activities</string>
     <string name="move_past_activities_x">Past activities (%1$d)</string>
     <string name="move_yesterday">Yesterday</string>
+    <string name="move_share">Share</string>
+    <string name="move_share_card">Trail card</string>
+    <string name="move_share_card_sub">Just the path on a dark card, story-sized</string>
+    <string name="move_share_sticker">Trail sticker</string>
+    <string name="move_share_sticker_sub">Transparent, to lay over a photo in your story</string>
+    <string name="move_share_map">With the map</string>
+    <string name="move_share_map_sub">The route on the map, as on the full-screen view</string>
+    <string name="move_share_video">Replay video</string>
+    <string name="move_share_video_sub">The flyover, recorded and shared</string>
+    <string name="move_share_stats">Show distance, time and pace</string>
 </resources>

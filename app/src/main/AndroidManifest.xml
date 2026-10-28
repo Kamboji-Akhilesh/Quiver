@@ -246,6 +246,16 @@
                 android:value="Switches the user's own Shorts/Reels blocker on only while YouTube or Instagram is in the foreground." />
         </service>
 
+        <!-- Hands share images and replay videos to other apps (WhatsApp, Instagram…) without storage permissions. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
     </application>
 
 </manifest>
