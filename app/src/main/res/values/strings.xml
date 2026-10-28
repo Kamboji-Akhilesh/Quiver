@@ -661,4 +661,5 @@
     <string name="move_no_elevation">No elevation for this one: the phone reported the same altitude the whole way (it has no barometer, and GPS gave no height).</string>
     <string name="move_new_ground">New ground</string>
     <string name="move_new_ground_x_y">%1$s · %2$d%% of the route</string>
+    <string name="records_goal_x">Not yet: go %1$s or further in one go</string>
 </resources>

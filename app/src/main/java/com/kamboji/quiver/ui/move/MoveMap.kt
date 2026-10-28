@@ -197,6 +197,8 @@ private fun RouteMap(
     }
 }
 
+private const val FIT_MAX_ZOOM = 16.0
+
 // Flyover layout: the map is this much taller / wider than the view, centred PIVOT_Y down it.
 private const val MAP_STRETCH = 3f
 private const val MAP_WIDEN = 1.8f
@@ -267,8 +269,9 @@ private fun fit(m: MapView, points: List<GeoPoint>) {
     val cLat = (n + s) / 2
     val cLon = (e + w) / 2
     val box = BoundingBox(cLat + halfLat, cLon + halfLon, cLat - halfLat, cLon - halfLon)
-    if (m.width > 0 && m.height > 0) m.post { m.zoomToBoundingBox(box, false) }
-    else m.addOnFirstLayoutListener { _, _, _, _, _ -> m.zoomToBoundingBox(box, false) }
+    // Capped at the grey map's last zoom, so switching place names on or off frames the route the same.
+    if (m.width > 0 && m.height > 0) m.post { m.zoomToBoundingBox(box, false, 0, FIT_MAX_ZOOM, null) }
+    else m.addOnFirstLayoutListener { _, _, _, _, _ -> m.zoomToBoundingBox(box, false, 0, FIT_MAX_ZOOM, null) }
 }
 
 @Composable

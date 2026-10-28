@@ -97,10 +97,19 @@ fun RecordsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
             }
 
             val records = Records.all(shown, moves, ground ?: emptyMap())
+            // Distances not covered yet are listed after the fastest times, greyed, as something to go for.
+            val efforts = records.filter { it.metric == Records.Metric.Effort }
+            val have = efforts.map { it.distanceM }.toSet()
+            val goals = BestEfforts.distances(shown).filter { it !in have }
+            val others = records - efforts.toSet()
+            val rows: List<@Composable () -> Unit> =
+                efforts.map { r -> @Composable { RecordRow(r, shown, onOpen) } } +
+                    goals.map { d -> @Composable { GoalRow(d) } } +
+                    others.map { r -> @Composable { RecordRow(r, shown, onOpen) } }
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
-                records.forEachIndexed { i, r ->
-                    RecordRow(r, shown, onOpen)
-                    if (i < records.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                rows.forEachIndexed { i, row ->
+                    row()
+                    if (i < rows.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
                 }
             }
             Text(tr(R.string.records_how), fontSize = 12.sp, color = colors.faint, lineHeight = 16.sp)
@@ -133,6 +142,18 @@ private fun RecordRow(r: Records.Record, type: MoveType, onOpen: (Long) -> Unit)
             HistoryLine(r.current, r, type, current = true, onOpen)
             older.forEach { HistoryLine(it, r, type, current = false, onOpen) }
         }
+    }
+}
+
+@Composable
+private fun GoalRow(d: Int) {
+    val colors = Quiver.colors
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(tr(R.string.records_fastest_x, BestEfforts.label(d)), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.faint)
+            Text(tr(R.string.records_goal_x, MoveFormat.km(d.toDouble())), fontSize = 12.sp, color = colors.faint)
+        }
+        Text("—", fontSize = 15.sp, fontFamily = Mono, color = colors.faint)
     }
 }
 
