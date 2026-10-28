@@ -102,6 +102,7 @@ import com.kamboji.quiver.move.MoveRecorder
 import com.kamboji.quiver.move.MoveRecovery
 import com.kamboji.quiver.move.MoveSummary
 import com.kamboji.quiver.move.MoveType
+import com.kamboji.quiver.move.WeekReport
 import com.kamboji.quiver.move.TrackMath
 import com.kamboji.quiver.move.TrackTuning
 import com.kamboji.quiver.move.data.MoveDatabase
@@ -234,7 +235,9 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
     LaunchedEffect(state.moveStartType) {
         val wanted = state.moveStartType ?: return@LaunchedEffect
         state.moveStartType = null
-        runCatching { MoveType.valueOf(wanted) }.getOrNull()?.let { type = it; prefs.lastType = it }
+        val t = runCatching { MoveType.valueOf(wanted) }.getOrNull() ?: return@LaunchedEffect
+        type = t
+        prefs.lastType = t
         if (MoveRecorder.live.value == null) start()
     }
 
@@ -272,6 +275,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             }
 
             Spacer(Modifier.height(16.dp))
+            WeekCard(moves)
             Records(moves, onRecords, onOpen)
 
             SectionLabel(tr(R.string.common_today), trailing = {
@@ -421,6 +425,55 @@ private fun Records(moves: List<MoveEntity>, onAll: () -> Unit, onOpen: (Long) -
         }
     }
     Spacer(Modifier.height(16.dp))
+}
+
+/** The weekly report card: this week against last, records broken, new ground. */
+@Composable
+private fun WeekCard(moves: List<MoveEntity>) {
+    val colors = Quiver.colors
+    val ac = Accents.Move
+    if (moves.isEmpty()) return
+    val start = startOfWeekMillis()
+    val previous = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).minusWeeks(1).toInstant().toEpochMilli()
+    val ground = newGroundOf(moves)
+    val r = remember(moves, ground) { WeekReport.of(moves, start, previous, Long.MAX_VALUE, ground) }
+    SectionLabel(tr(R.string.move_this_week))
+    Spacer(Modifier.height(4.dp))
+    Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row {
+            WeekStat(MoveFormat.km(r.week.distanceM), tr(R.string.move_stat_distance), WeekReport.change(r.week.distanceM, r.previous.distanceM), Modifier.weight(1f))
+            WeekStat(MoveFormat.duration(r.week.movingMs), tr(R.string.move_moving_time), WeekReport.change(r.week.movingMs.toDouble(), r.previous.movingMs.toDouble()), Modifier.weight(1f))
+            WeekStat(r.week.count.toString(), tr(R.string.move_week_activities), WeekReport.change(r.week.count.toDouble(), r.previous.count.toDouble()), Modifier.weight(1f))
+        }
+        Text(
+            listOfNotNull(
+                tr(R.string.move_week_active_days_x, r.week.activeDays),
+                r.records.takeIf { it > 0 }?.let { tr(R.string.move_week_records_x, it) },
+                r.newGroundM?.takeIf { it >= 50 }?.let { tr(R.string.move_week_new_ground_x, MoveFormat.km(it)) },
+                r.week.climbM.takeIf { it >= 1 }?.let { tr(R.string.move_week_climb_x, "%.0f".format(it)) },
+            ).joinToString(" · "),
+            fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp,
+        )
+        if (r.previous.count > 0) Text(
+            tr(R.string.move_week_last_x_y, MoveFormat.km(r.previous.distanceM), r.previous.count),
+            fontSize = 12.sp, color = colors.faint,
+        )
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun WeekStat(value: String, label: String, change: Int?, modifier: Modifier) {
+    val colors = Quiver.colors
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = Mono, color = colors.text)
+        Text(label, fontSize = 11.sp, color = colors.dim)
+        if (change != null) Text(
+            (if (change >= 0) "▲ " else "▼ ") + "${kotlin.math.abs(change)}%",
+            fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            color = if (change >= 0) Accents.Move.txt(colors.dark) else colors.faint,
+        )
+    }
 }
 
 /** A progress ring; a second lap past the goal draws over the first. */

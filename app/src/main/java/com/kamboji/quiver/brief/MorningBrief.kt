@@ -49,6 +49,8 @@ object MorningBrief {
         val screenYesterdayMs: Long?,
         val blockedYesterday: Int,
         val kmThisWeek: Double,
+        /** Monday only: last week's Move report in one line. */
+        val lastWeek: Pair<Double, Int>? = null,
     )
 
     /** Which lines the brief shows, in order. Pure, so it's unit-tested. */
@@ -58,6 +60,7 @@ object MorningBrief {
         if ((i.screenYesterdayMs ?: 0) >= 60_000) add("screen")
         if (i.blockedYesterday > 0) add("blocked")
         if (i.kmThisWeek >= 0.1) add("moved")
+        if (i.lastWeek != null && i.lastWeek.second > 0) add("last_week")
     }
 
     fun lines(i: Inputs): List<String> = keys(i).map {
@@ -67,6 +70,7 @@ object MorningBrief {
             "spent" -> tr(R.string.brief_spent_x, ExpenseMath.formatPaise(i.spentYesterdayPaise))
             "screen" -> tr(R.string.brief_screen_x, ScreenTime.hm(i.screenYesterdayMs!!))
             "blocked" -> tr(R.string.brief_blocked_x, trPlural(R.plurals.count_feeds, i.blockedYesterday))
+            "last_week" -> tr(R.string.brief_last_week_x_y, "%.1f".format(i.lastWeek!!.first), i.lastWeek.second)
             else -> tr(R.string.brief_moved_x, "%.1f".format(i.kmThisWeek))
         }
     }
@@ -114,7 +118,11 @@ object MorningBrief {
         val screen = if (Edition.full && FocusGate.hasUsageAccess(context)) ScreenTime.forDay(context, yesterday).sumOf { it.second } else null
         val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(zone).toInstant().toEpochMilli()
         val metres = MoveDatabase.get(context).dao().distanceSince(weekStart).first()
-        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000)
+        val lastWeek = if (today.dayOfWeek != DayOfWeek.MONDAY) null else {
+            val from = today.minusWeeks(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            MoveDatabase.get(context).dao().allFinished().filter { it.startedAt in from until weekStart }.let { w -> w.sumOf { it.distanceM } / 1000 to w.size }
+        }
+        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000, lastWeek)
     }
 
     internal fun post(context: Context, lines: List<String>) {

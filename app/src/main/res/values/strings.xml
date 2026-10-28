@@ -323,6 +323,12 @@
     <string name="move_splits">Splits</string>
     <string name="move_start_x">Start %1$s</string>
     <string name="move_this_week">This week</string>
+    <string name="move_week_activities">activities</string>
+    <string name="move_week_active_days_x">Active %1$d of 7 days</string>
+    <string name="move_week_records_x">%1$d records broken</string>
+    <string name="move_week_new_ground_x">%1$s new ground</string>
+    <string name="move_week_climb_x">%1$s m climbed</string>
+    <string name="move_week_last_x_y">Last week: %1$s in %2$d activities</string>
     <string name="move_weak_gps">Weak GPS</string>
     <string name="move_x_kcal">≈ %1$s kcal</string>
     <string name="move_your_weight">Your weight</string>
@@ -520,6 +526,7 @@
     <!-- %1$s "4 feeds" -->
     <string name="brief_blocked_x">%1$s blocked yesterday</string>
     <string name="brief_moved_x">%1$s km moved this week</string>
+    <string name="brief_last_week_x_y">Last week: %1$s km in %2$d activities</string>
     <string name="brief_setting">Morning brief</string>
     <string name="brief_setting_on">Every day at %1$s</string>
     <string name="brief_setting_off">Calendar, spend and screen time in one notification</string>

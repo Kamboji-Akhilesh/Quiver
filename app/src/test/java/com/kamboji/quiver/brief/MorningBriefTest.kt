@@ -18,4 +18,7 @@ class MorningBriefTest {
 
     @Test fun tinyValuesAreLeftOut() =
         assertEquals(listOf("today"), lines(MorningBrief.Inputs(listOf("Pay rent"), 0, 30_000, 0, 0.05)))
+
+    @Test fun mondayAddsLastWeek() =
+        assertEquals(listOf("nothing_today", "last_week"), lines(MorningBrief.Inputs(emptyList(), 0, null, 0, 0.0, 18.2 to 4)))
 }
