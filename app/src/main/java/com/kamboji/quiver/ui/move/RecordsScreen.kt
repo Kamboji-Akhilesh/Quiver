@@ -65,9 +65,9 @@ fun RecordsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
     val dao = remember { MoveDatabase.get(context).dao() }
     val moves by remember { dao.finished() }.collectAsState(emptyList())
     val ground = newGroundOf(moves)
-    val types = MoveType.entries.filter { t -> moves.any { it.moveType == t && !it.auto } }
+    // Every type has a tab; it opens on the one done most recently.
     var type by remember { mutableStateOf<MoveType?>(null) }
-    val shown = type?.takeIf { it in types } ?: types.firstOrNull()
+    val shown = type ?: moves.firstOrNull { !it.auto }?.moveType ?: MoveType.Run
 
     Column(Modifier.fillMaxSize()) {
         QvTopBar(tr(R.string.records_title), ac, onBack = onBack)
@@ -75,11 +75,11 @@ fun RecordsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 150.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (shown == null) {
-                Text(tr(R.string.move_no_records_yet), fontSize = 13.sp, color = colors.dim, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().glass(colors).padding(16.dp))
+            QvSegmented(MoveType.entries.map { it to it.displayName }, shown) { type = it }
+            if (moves.none { it.moveType == shown && !it.auto }) {
+                Text(tr(R.string.records_none_for_x, shown.displayName.lowercase()), fontSize = 13.sp, color = colors.dim, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().glass(colors).padding(16.dp))
                 return@Column
             }
-            if (types.size > 1) QvSegmented(types.map { it to it.displayName }, shown) { type = it }
 
             // Exploring: all the ground ever covered, and how much of it this type found first.
             val explored = ground?.let { g -> moves.filter { it.moveType == shown }.sumOf { g[it.id] ?: 0.0 } }
@@ -97,14 +97,17 @@ fun RecordsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
             }
 
             val records = Records.all(shown, moves, ground ?: emptyMap())
-            // Distances not covered yet are listed after the fastest times, greyed, as something to go for.
+            // Longest distance leads; then the fastest times; distances not covered yet fold into one row.
             val efforts = records.filter { it.metric == Records.Metric.Effort }
+            val longest = records.filter { it.metric == Records.Metric.LongestDistance }
             val have = efforts.map { it.distanceM }.toSet()
             val goals = BestEfforts.distances(shown).filter { it !in have }
-            val others = records - efforts.toSet()
+            val others = records - efforts.toSet() - longest.toSet()
+            var showGoals by remember(shown) { mutableStateOf(false) }
             val rows: List<@Composable () -> Unit> =
-                efforts.map { r -> @Composable { RecordRow(r, shown, onOpen) } } +
-                    goals.map { d -> @Composable { GoalRow(d) } } +
+                (longest + efforts).map { r -> @Composable { RecordRow(r, shown, onOpen) } } +
+                    (if (goals.isEmpty()) emptyList() else listOf(@Composable { GoalsToggle(goals.size, showGoals) { showGoals = !showGoals } })) +
+                    (if (showGoals) goals.map { d -> @Composable { GoalRow(d) } } else emptyList()) +
                     others.map { r -> @Composable { RecordRow(r, shown, onOpen) } }
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
                 rows.forEachIndexed { i, row ->
@@ -142,6 +145,15 @@ private fun RecordRow(r: Records.Record, type: MoveType, onOpen: (Long) -> Unit)
             HistoryLine(r.current, r, type, current = true, onOpen)
             older.forEach { HistoryLine(it, r, type, current = false, onOpen) }
         }
+    }
+}
+
+@Composable
+private fun GoalsToggle(count: Int, open: Boolean, onClick: () -> Unit) {
+    val colors = Quiver.colors
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(R.string.records_goals_x, count), Modifier.weight(1f), fontSize = 13.5.sp, color = colors.dim)
+        Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp), tint = colors.dim)
     }
 }
 

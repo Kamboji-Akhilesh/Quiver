@@ -662,4 +662,10 @@
     <string name="move_new_ground">New ground</string>
     <string name="move_new_ground_x_y">%1$s · %2$d%% of the route</string>
     <string name="records_goal_x">Not yet: go %1$s or further in one go</string>
+    <string name="records_none_for_x">No %1$s recorded yet. Start one from Move and your records show up here.</string>
+    <string name="records_goals_x">%1$d more distances to go for</string>
+    <string name="move_none_today">Nothing today yet.</string>
+    <string name="move_past_activities">Past activities</string>
+    <string name="move_past_activities_x">Past activities (%1$d)</string>
+    <string name="move_yesterday">Yesterday</string>
 </resources>

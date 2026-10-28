@@ -1,5 +1,9 @@
 package com.kamboji.quiver.ui.move
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Explore
 import com.kamboji.quiver.move.NewGround
 import androidx.compose.ui.input.pointer.pointerInput
@@ -138,6 +142,7 @@ fun MoveScreen(state: QuiverState) {
     var showActivity by remember { mutableStateOf(false) }
     var showHeatmap by remember { mutableStateOf(false) }
     var showRecords by remember { mutableStateOf(false) }
+    var showPast by remember { mutableStateOf(false) }
 
     // Recording ended → open its summary, once.
     LaunchedEffect(finished) {
@@ -155,18 +160,22 @@ fun MoveScreen(state: QuiverState) {
         }
         showActivity -> ActivityScreen(onBack = { showActivity = false }) { detailId = it }
         showHeatmap -> HeatmapScreen { showHeatmap = false }
+        showPast -> {
+            BackHandler { showPast = false }
+            PastActivitiesScreen(onBack = { showPast = false }) { detailId = it }
+        }
         showRecords -> {
             BackHandler { showRecords = false }
             RecordsScreen(onBack = { showRecords = false }) { detailId = it }
         }
-        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }) { detailId = it }
+        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }, onPast = { showPast = true }) { detailId = it }
     }
 }
 
 // ---------------------------------------------------------------- home
 
 @Composable
-private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onRecords: () -> Unit, onOpen: (Long) -> Unit) {
+private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onRecords: () -> Unit, onPast: () -> Unit, onOpen: (Long) -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
@@ -227,17 +236,32 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             Spacer(Modifier.height(16.dp))
             Records(moves, onRecords, onOpen)
 
-            SectionLabel(tr(R.string.move_activities), trailing = {
+            SectionLabel(tr(R.string.common_today), trailing = {
                 if (moves.any { !it.auto && it.preview.isNotEmpty() }) Text(
                     tr(R.string.move_heatmap), color = ac.txt(colors.dark), fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onHeatmap).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             })
-            if (moves.isEmpty()) {
-                Text(tr(R.string.move_no_activities_yet_pick_a), fontSize = 13.sp, color = colors.dim, modifier = Modifier.padding(top = 6.dp))
+            // Home shows today; everything older is one tap away, grouped by day.
+            val today = moves.filter { isToday(it.startedAt) }
+            if (today.isEmpty()) {
+                Text(
+                    if (moves.isEmpty()) tr(R.string.move_no_activities_yet_pick_a) else tr(R.string.move_none_today),
+                    fontSize = 13.sp, color = colors.dim, modifier = Modifier.padding(top = 6.dp),
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                moves.forEach { m -> ActivityRow(m) { onOpen(m.id) } }
+                today.forEach { m -> ActivityRow(m) { onOpen(m.id) } }
+            }
+            if (moves.size > today.size) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).glass(colors, RoundedCornerShape(14.dp)).clickable(onClick = onPast),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(tr(R.string.move_past_activities_x, moves.size - today.size), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.dim)
+                }
             }
         }
     }
@@ -371,6 +395,44 @@ private fun Ring(progress: Float, color: Color, track: Color, width: androidx.co
         val at = Offset(inset, inset)
         drawArc(track, 0f, 360f, false, at, box, style = stroke)
         if (progress > 0) drawArc(color, -90f, 360f * progress.coerceAtMost(1f), false, at, box, style = stroke)
+    }
+}
+
+private fun isToday(at: Long): Boolean =
+    Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now()
+
+/** Every activity, newest first, under a heading per day. */
+@Composable
+private fun PastActivitiesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
+    val colors = Quiver.colors
+    val context = LocalContext.current
+    val moves by remember { MoveDatabase.get(context).dao().finished() }.collectAsState(emptyList())
+    val byDay = moves.groupBy { Instant.ofEpochMilli(it.startedAt).atZone(ZoneId.systemDefault()).toLocalDate() }
+    val today = LocalDate.now()
+    Column(Modifier.fillMaxSize()) {
+        QvTopBar(tr(R.string.move_past_activities), Accents.Move, onBack = onBack)
+        LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            contentPadding = PaddingValues(bottom = 150.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            byDay.forEach { (day, list) ->
+                item(key = day.toString()) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            when (day) {
+                                today -> tr(R.string.common_today)
+                                today.minusDays(1) -> tr(R.string.move_yesterday)
+                                else -> day.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy"))
+                            },
+                            Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.text,
+                        )
+                        Text(MoveFormat.km(list.sumOf { it.distanceM }), fontSize = 13.sp, fontFamily = Mono, color = colors.dim)
+                    }
+                }
+                items(list, key = { it.id }) { m -> ActivityRow(m) { onOpen(m.id) } }
+            }
+        }
     }
 }
 
