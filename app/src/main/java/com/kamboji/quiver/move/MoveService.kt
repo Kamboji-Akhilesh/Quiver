@@ -74,7 +74,7 @@ object MoveRecorder {
      * The race against [route]'s best attempt: [gapMs] ahead (negative: behind),
      * null with no earlier attempt or once past the end; the ghost is [at] on [path].
      */
-    data class GhostLive(val route: String, val path: List<Pair<Double, Double>>, val gapMs: Long?, val at: Pair<Double, Double>?)
+    data class GhostLive(val route: String, val path: List<Pair<Double, Double>>, val gapMs: Long?, val at: Pair<Double, Double>?, val bestMs: Long? = null)
 
     private val _live = MutableStateFlow<Live?>(null)
     val live: StateFlow<Live?> = _live.asStateFlow()
@@ -444,6 +444,7 @@ class MoveService : Service(), SensorEventListener {
                     r.name, r.points,
                     g?.let { Ghost.gapMs(it, shownM, f.movingMs) },
                     g?.let { Ghost.positionAt(it, f.movingMs) },
+                    g?.ms?.last(),
                 )
             },
         )
@@ -460,7 +461,7 @@ class MoveService : Service(), SensorEventListener {
             else tr(
                 R.string.movesvc_status_x_y_z, MoveFormat.km(live.distanceM), MoveFormat.duration(f.movingMs),
                 MoveFormat.rate(m.moveType, live.distanceM, f.movingMs),
-            ) + (live.ghost?.gapMs?.let { " · " + MoveFormat.gap(it) } ?: "") +
+            ) + (live.ghost?.gapMs?.takeIf { live.distanceM >= GHOST_FROM_M }?.let { " · " + MoveFormat.gap(it) } ?: "") +
                 (live.heartRate?.let { " · " + tr(R.string.move_bpm_x, it) } ?: "") +
                 (live.interval?.let { " · " + MoveFormat.interval(it) } ?: "")
             getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(m.moveType, text))
@@ -531,6 +532,8 @@ class MoveService : Service(), SensorEventListener {
         const val NOTIFY_EVERY_MS = 3_000L
         const val PR_CHANNEL = "quiver_move_pr"
         const val PR_NOTIF_ID = 4_100_002
+        /** Ahead/behind only once underway: at the start it's always "0:00". */
+        const val GHOST_FROM_M = 20.0
     }
 }
 

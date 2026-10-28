@@ -305,6 +305,10 @@
     <string name="move_export_failed">Export failed</string>
     <string name="move_export_gpx">Export GPX</string>
     <string name="move_finding_gps">Finding GPS…</string>
+    <string name="move_paused_x">%1$s paused</string>
+    <string name="move_new_ground_none">All on paths you\'ve been before</string>
+    <string name="move_finding_location">Finding your location</string>
+    <string name="move_finding_location_sub">Out in the open it takes a few seconds</string>
     <string name="move_finish">Finish</string>
     <string name="move_gps_x_m">GPS ±%1$s m</string>
     <string name="move_gpx_opens_in_strava_google">GPX opens in Strava, Google Earth or any map app — uploading it to Strava is the fairest way to compare numbers.</string>
@@ -387,6 +391,8 @@
     <string name="routes_on_x_rank_y_z">%1$s · #%2$d of %3$d</string>
     <string name="routes_racing_x">Racing %1$s</string>
     <string name="routes_first_attempt">First attempt: this sets the time to beat</string>
+    <string name="routes_finish_first">Finish the current recording first</string>
+    <string name="routes_time_to_beat_x">Time to beat: %1$s</string>
     <string name="routes_ghost_finished">Past the end of the route</string>
     <string name="moveroute_first_x_y">%1$s in %2$s. That\'s the time to beat next time.</string>
     <string name="moveroute_best_x_y_z">%1$s in %2$s, a new best by %3$s!</string>

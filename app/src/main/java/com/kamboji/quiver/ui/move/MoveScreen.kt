@@ -185,7 +185,7 @@ fun MoveScreen(state: QuiverState) {
         showRoutes -> {
             BackHandler { showRoutes = false }
             RoutesScreen(onBack = { showRoutes = false }, onOpen = { detailId = it }) { r ->
-                if (live == null) starter(r.moveType, r.id, null)
+                if (live == null) starter(r.moveType, r.id, null) else state.toast(tr(R.string.routes_finish_first), ToastKind.Info)
             }
         }
         showRecords -> {
@@ -249,7 +249,9 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
     val context = LocalContext.current
     val prefs = remember { MovePrefs(context) }
     val dao = remember { MoveDatabase.get(context).dao() }
-    val moves by remember { dao.finished() }.collectAsState(emptyList())
+    // Null until the first read, so the empty states ("no records yet"…) don't flash while loading.
+    val loaded by remember { dao.finished() }.collectAsState(null)
+    val moves = loaded.orEmpty()
     var type by remember { mutableStateOf(prefs.lastType) }
     var weightDialog by remember { mutableStateOf(false) }
     var weight by remember { mutableStateOf(prefs.weightKg) }
@@ -291,7 +293,10 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Filled.PlayArrow, null, Modifier.size(20.dp), tint = ac.on)
-                        Text(tr(R.string.move_start_x, type.displayName.lowercase()), color = ac.on, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            tr(R.string.move_start_x, type.displayName.lowercase()) + (plan?.let { " · " + MoveFormat.plan(it) } ?: ""),
+                            color = ac.on, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        )
                     }
                 }
                 WorkoutPicker(plan) { plan = it; prefs.workout = it?.encode().orEmpty() }
@@ -302,6 +307,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             }
 
             Spacer(Modifier.height(16.dp))
+            if (loaded == null) return@Column
             WeekCard(moves)
             Records(moves, onRecords, onOpen)
 
@@ -653,10 +659,21 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
     Column(Modifier.fillMaxSize()) {
         // Back leaves the recording running and shows the rest of Move.
         BackHandler(onBack = onBack)
-        QvTopBar(tr(R.string.move_recording_x, live.type.displayName.lowercase()), ac, onBack = onBack, trailing = { GpsBadge(live.accuracyM) })
-        MoveMap(
+        QvTopBar(
+            if (live.paused) tr(R.string.move_paused_x, live.type.displayName) else tr(R.string.move_recording_x, live.type.displayName.lowercase()),
+            ac, onBack = onBack, trailing = { GpsBadge(live.accuracyM) },
+        )
+        val mapModifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 20.dp).clip(RoundedCornerShape(20.dp))
+        // Before the first fix there's nowhere to centre the map: say so rather than show empty ocean tiles.
+        if (live.track.isEmpty() && live.ghost == null) Box(mapModifier.background(if (colors.flat) colors.surf2 else ac.a.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.Explore, null, Modifier.size(28.dp), tint = ac.iconColor(colors.dark))
+                Text(tr(R.string.move_finding_location), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                Text(tr(R.string.move_finding_location_sub), fontSize = 12.sp, color = colors.dim)
+            }
+        } else MoveMap(
             live.track, follow = true, accent = ac.a, dark = colors.dark,
-            modifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 20.dp).clip(RoundedCornerShape(20.dp)),
+            modifier = mapModifier,
             guide = live.ghost?.path, ghost = live.ghost?.at,
         )
         live.ghost?.let { g -> GhostBar(g, live) }
@@ -735,7 +752,7 @@ private fun IntervalBar(s: Intervals.Status) {
 @Composable
 private fun GhostBar(g: MoveRecorder.GhostLive, live: MoveRecorder.Live) {
     val colors = Quiver.colors
-    val gap = g.gapMs
+    val gap = g.gapMs?.takeIf { live.distanceM >= 20 }
     val tint = when {
         gap == null -> colors.dim
         gap >= 0 -> Color(0xFF22C55E)
@@ -749,7 +766,11 @@ private fun GhostBar(g: MoveRecorder.GhostLive, live: MoveRecorder.Live) {
         Column(Modifier.weight(1f)) {
             Text(tr(R.string.routes_racing_x, g.route), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.text, maxLines = 1)
             if (gap == null) Text(
-                if (g.at == null) tr(R.string.routes_first_attempt) else tr(R.string.routes_ghost_finished),
+                when {
+                    g.bestMs == null -> tr(R.string.routes_first_attempt)
+                    g.gapMs == null -> tr(R.string.routes_ghost_finished)
+                    else -> tr(R.string.routes_time_to_beat_x, MoveFormat.duration(g.bestMs))
+                },
                 fontSize = 12.sp, color = colors.dim,
             )
         }
@@ -854,7 +875,8 @@ private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onB
                 ) {
                     Icon(Icons.Outlined.Explore, null, Modifier.size(20.dp), tint = ac.iconColor(colors.dark))
                     Text(tr(R.string.move_new_ground), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
-                    Text(
+                    if (m < 50) Text(tr(R.string.move_new_ground_none), fontSize = 13.sp, color = colors.dim)
+                    else Text(
                         tr(R.string.move_new_ground_x_y, MoveFormat.km(m), (m / move.distanceM * 100).toInt().coerceIn(0, 100)),
                         fontSize = 13.sp, fontFamily = Mono, color = colors.text,
                     )
