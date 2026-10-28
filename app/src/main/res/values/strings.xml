@@ -337,6 +337,15 @@
     <string name="routes_title">Routes</string>
     <string name="move_voice_hr_x">Heart rate %1$d.</string>
     <string name="workout_title">Workout</string>
+    <string name="workout_add">Intervals</string>
+    <string name="workout_on_x">Intervals · %1$s</string>
+    <string name="workout_remove">No intervals</string>
+    <string name="workout_explain">Interval training: run hard for a set distance or time, rest, repeat. The voice tells you when to go and when to rest, and each rep\'s time is saved.</string>
+    <string name="move_history">History</string>
+    <string name="move_explore_goal_setting">New-ground goal</string>
+    <string name="move_explore_goal_setting_sub">Km of never-before-covered ground to aim for each week</string>
+    <string name="move_heat_rarely">Once</string>
+    <string name="move_heat_often">Often</string>
     <string name="workout_none">Free run</string>
     <string name="workout_custom">Custom intervals…</string>
     <string name="workout_custom_title">Custom intervals</string>

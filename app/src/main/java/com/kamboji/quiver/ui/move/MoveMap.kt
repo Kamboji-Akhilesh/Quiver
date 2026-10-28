@@ -41,6 +41,8 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.advancedpolyline.MonochromaticPaintList
+import org.osmdroid.views.overlay.advancedpolyline.PolychromaticPaintList
 import com.kamboji.quiver.move.PaceColours
 import java.io.File
 
@@ -95,8 +97,7 @@ private fun RouteMap(
     val tilt by animateFloatAsState(if (replaying) 55f else 0f, tween(900), label = "tilt")
     val density = LocalDensity.current.density
     // Built once per track + colouring: each run of equal pace is one line over a range of fixes.
-    val runs = remember(track, paceColours) { routeRuns(track, accent, paceColours) }
-    val lines = remember(runs) { runs.map { (_, color) -> routeLine(map, color) } }
+    val line = remember(track, paceColours) { trailLine(map, track, accent, paceColours, dark) }
     val dot = remember { Polygon(map).apply { fillPaint.color = android.graphics.Color.WHITE; outlinePaint.color = accent.toArgb(); outlinePaint.strokeWidth = 6f } }
     val guideLine = remember(guide) {
         guide?.let { g -> routeLine(map, Color.Gray.copy(alpha = 0.55f).toArgb()).apply { setPoints(g.map { (lat, lon) -> GeoPoint(lat, lon) }) } }
@@ -130,10 +131,10 @@ private fun RouteMap(
                 val points = track.map { GeoPoint(it.lat, it.lon) }
                 val extra = listOfNotNull(guideLine)
                 // Rebuilt when the track's lines are new (each update of a live track) or the outline changes.
-                if (m.overlays.size != extra.size + lines.size + 2 || m.overlays.firstOrNull() !== (extra + lines).firstOrNull() || m.overlays.getOrNull(extra.size) !== lines.firstOrNull()) {
+                if (m.overlays.size != extra.size + 3 || m.overlays.firstOrNull() !== (extra + line).first() || m.overlays.getOrNull(extra.size) !== line) {
                     m.overlays.clear()
                     m.overlays += extra
-                    m.overlays += lines
+                    m.overlays += line
                     m.overlays += ghostDot
                     m.overlays += dot
                 }
@@ -144,15 +145,7 @@ private fun RouteMap(
                     val f = (replayAt - i).toDouble()
                     // The head sits between fixes, so the line and the camera move smoothly.
                     val head = lerp(points[i], points[j], f)
-                    runs.forEachIndexed { k, (range, _) ->
-                        lines[k].setPoints(
-                            when {
-                                range.first > i -> emptyList()
-                                range.last <= i -> points.slice(range)
-                                else -> points.subList(range.first, i + 1) + head
-                            },
-                        )
-                    }
+                    line.setPoints(points.subList(0, i + 1) + head)
                     if (camera[1] == 0f) {
                         camera[1] = 1f
                         camera[0] = bearing(points, i, 0f)
@@ -188,7 +181,7 @@ private fun RouteMap(
                         m.tag = null
                     }
                     // A recording starts with no points: slice, which clamps, rather than subList.
-                    runs.forEachIndexed { k, (range, _) -> lines[k].setPoints(points.slice(range.first until minOf(range.last + 1, points.size))) }
+                    line.setPoints(points)
                     dot.points = emptyList()
                     when {
                         points.isEmpty() && guide != null && guide.size > 1 && m.tag == null -> { m.tag = "fitted"; fit(m, guide.map { (lat, lon) -> GeoPoint(lat, lon) }) }
@@ -214,6 +207,9 @@ private fun RouteMap(
 }
 
 private const val FIT_MAX_ZOOM = 16.0
+
+/** The heatmap first frames routes within this distance of the middle of them all. */
+private const val HOME_TURF_M = 25_000.0
 
 // Flyover layout: the map is this much taller / wider than the view, centred PIVOT_Y down it.
 private const val MAP_STRETCH = 3f
@@ -253,16 +249,13 @@ fun HeatMap(routes: List<List<Pair<Double, Double>>>, accent: Color, dark: Boole
             m.tag = routes
             m.overlays.clear()
             val all = routes.filter { it.size > 1 }.map { r -> r.map { (lat, lon) -> GeoPoint(lat, lon) } }
-            all.forEach { pts ->
-                m.overlays += Polyline(m).apply {
-                    setPoints(pts)
-                    outlinePaint.color = accent.copy(alpha = 0.35f).toArgb()
-                    outlinePaint.strokeWidth = 9f
-                    outlinePaint.strokeCap = Paint.Cap.ROUND
-                }
-            }
+            m.overlays += HeatOverlay(all, m.resources.displayMetrics.density)
+            // Open on home turf: around the middle of everything, leaving far-off trips to a pinch out.
             val flat = all.flatten()
-            if (flat.size > 1) fit(m, flat)
+            if (flat.size > 1) {
+                val mid = GeoPoint(flat.map { it.latitude }.sorted()[flat.size / 2], flat.map { it.longitude }.sorted()[flat.size / 2])
+                fit(m, flat.filter { it.distanceToAsDouble(mid) < HOME_TURF_M }.ifEmpty { flat })
+            }
             m.invalidate()
         }
         Attribution(labels)
@@ -336,27 +329,24 @@ private fun androidx.compose.foundation.layout.BoxScope.Attribution(labels: Bool
     )
 }
 
-/** Pace in one colour: faint where slower, strong where faster (6 steps). */
-private val PACE_ALPHA = floatArrayOf(0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1f)
-
-/** Runs of equal pace as (first fix, last fix, opacity); one full-strength run without pace shading. */
-internal fun paceRuns(track: List<Fix>, paceColours: Boolean): List<Triple<Int, Int, Float>> {
-    if (track.size < 3 || !paceColours) return listOf(Triple(0, maxOf(0, track.lastIndex), 1f))
-    val buckets = PaceColours.buckets(track, PACE_ALPHA.size)
-    val out = mutableListOf<Triple<Int, Int, Float>>()
-    var start = 0
-    for (i in 1..buckets.size) {
-        if (i == buckets.size || buckets[i] != buckets[start]) {
-            out += Triple(start, i, PACE_ALPHA[buckets[start]])
-            start = i
-        }
+/**
+ * The route as one line over a soft casing (white on light maps, dark on dark)
+ * so it stands off the map. With [paceColours] its colour flows slow → fast
+ * along it, blended segment to segment: one line and opaque colours, so no
+ * darker dots where pieces would overlap.
+ */
+private fun trailLine(m: MapView, track: List<Fix>, accent: Color, paceColours: Boolean, dark: Boolean) = Polyline(m).apply {
+    val casing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 19f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        color = if (dark) 0xB3000000.toInt() else 0xE6FFFFFF.toInt()
     }
-    return out
+    val main = Paint(casing).apply { strokeWidth = 11f; color = accent.copy(alpha = 1f).toArgb() }
+    outlinePaintLists.add(MonochromaticPaintList(casing))
+    if (paceColours && track.size > 2) {
+        val levels = PaceColours.levels(track)
+        outlinePaintLists.add(PolychromaticPaintList(main, { i -> PaceColours.colour(levels.getOrElse(i) { levels.last() }) }, true))
+    } else outlinePaintLists.add(MonochromaticPaintList(main))
 }
-
-/** The route as fix ranges with a colour each: one range, or runs of equal pace. */
-private fun routeRuns(track: List<Fix>, accent: Color, paceColours: Boolean): List<Pair<IntRange, Int>> =
-    paceRuns(track, paceColours).map { (s, e, a) -> (s..e) to accent.copy(alpha = a).toArgb() }
 
 private fun routeLine(m: MapView, color: Int) = Polyline(m).apply {
     outlinePaint.color = color

@@ -110,7 +110,11 @@ fun SettingsScreen(state: QuiverState) {
             SectionLabel(tr(R.string.hub_daily))
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
                 BriefRow()
-                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+            }
+
+            Spacer(Modifier.height(6.dp))
+            SectionLabel(tr(R.string.title_move))
+            Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
                 var voice by remember { mutableStateOf(MovePrefs(context).voiceSplits) }
                 SwitchRow(tr(R.string.move_voice_setting), tr(R.string.settings_voice_sub), voice) {
                     voice = !voice
@@ -126,6 +130,10 @@ fun SettingsScreen(state: QuiverState) {
                 com.kamboji.quiver.ui.move.HeartRateRow()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
                 com.kamboji.quiver.ui.move.HealthConnectRow()
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                com.kamboji.quiver.ui.move.WeightRow()
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                com.kamboji.quiver.ui.move.ExploreGoalRow()
             }
 
             Spacer(Modifier.height(6.dp))

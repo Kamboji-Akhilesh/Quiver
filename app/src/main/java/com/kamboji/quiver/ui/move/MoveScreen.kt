@@ -107,6 +107,8 @@ import com.kamboji.quiver.move.MoveType
 import com.kamboji.quiver.move.WeekReport
 import com.kamboji.quiver.move.Intervals
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Whatshot
+import androidx.compose.material.icons.outlined.History
 import com.kamboji.quiver.move.data.RouteEntity
 import com.kamboji.quiver.move.Routes
 import com.kamboji.quiver.move.TrackMath
@@ -253,8 +255,6 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
     val loaded by remember { dao.finished() }.collectAsState(null)
     val moves = loaded.orEmpty()
     var type by remember { mutableStateOf(prefs.lastType) }
-    var weightDialog by remember { mutableStateOf(false) }
-    var weight by remember { mutableStateOf(prefs.weightKg) }
 
     val starter = rememberMoveStarter(state)
     var plan by remember { mutableStateOf(Intervals.decode(prefs.workout)) }
@@ -300,10 +300,6 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
                     }
                 }
                 WorkoutPicker(plan) { plan = it; prefs.workout = it?.encode().orEmpty() }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.move_calories_use_x), Modifier.weight(1f), fontSize = 12.5.sp, color = colors.dim)
-                    EditChip(tr(R.string.move_weight_x, "%.0f".format(weight))) { weightDialog = true }
-                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -311,12 +307,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             WeekCard(moves)
             Records(moves, onRecords, onOpen)
 
-            SectionLabel(tr(R.string.common_today), trailing = {
-                if (moves.any { !it.auto && it.preview.isNotEmpty() }) Text(
-                    tr(R.string.move_heatmap), color = ac.txt(colors.dark), fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onHeatmap).padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            })
+            SectionLabel(tr(R.string.common_today))
             // Home shows today; everything older is one tap away, grouped by day.
             val today = moves.filter { isToday(it.startedAt) }
             if (today.isEmpty()) {
@@ -328,23 +319,19 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 today.forEach { m -> ActivityRow(m) { onOpen(m.id) } }
             }
-            if (moves.size > today.size) {
-                Spacer(Modifier.height(10.dp))
-                NavButton(tr(R.string.move_past_activities_x, moves.size - today.size), onPast)
-            }
+            // Everything else Move keeps, one tap away.
             val routeCount by remember { MoveDatabase.get(context).routes().all() }.collectAsState(emptyList())
             if (moves.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                NavButton(if (routeCount.isEmpty()) tr(R.string.routes_title) else tr(R.string.routes_x, routeCount.size), onRoutes)
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Shortcut(Icons.Outlined.History, tr(R.string.move_history), "${moves.size - today.size}", Modifier.weight(1f), onPast)
+                    Shortcut(Icons.Outlined.Route, tr(R.string.routes_title), "${routeCount.size}", Modifier.weight(1f), onRoutes)
+                    Shortcut(Icons.Outlined.Whatshot, tr(R.string.move_heatmap), null, Modifier.weight(1f), onHeatmap)
+                }
             }
         }
     }
 
-    if (weightDialog) WeightDialog(weight, onDismiss = { weightDialog = false }) {
-        prefs.weightKg = it
-        weight = it
-        weightDialog = false
-    }
 }
 
 /**
@@ -459,7 +446,7 @@ private fun Records(moves: List<MoveEntity>, onAll: () -> Unit, onOpen: (Long) -
     Spacer(Modifier.height(16.dp))
 }
 
-private val EXPLORE_GOALS = listOf(1, 2, 5, 10)
+internal val EXPLORE_GOALS = listOf(1, 2, 5, 10)
 
 /** The weekly report card: this week against last, records broken, and the exploring goal. */
 @Composable
@@ -469,7 +456,7 @@ private fun WeekCard(moves: List<MoveEntity>) {
     if (moves.isEmpty()) return
     val context = LocalContext.current
     val prefs = remember { MovePrefs(context) }
-    var goalKm by remember { mutableStateOf(prefs.exploreGoalKm) }
+    val goalKm = remember { prefs.exploreGoalKm }
     val start = startOfWeekMillis()
     val previous = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).minusWeeks(1).toInstant().toEpochMilli()
     val ground = newGroundOf(moves)
@@ -490,26 +477,14 @@ private fun WeekCard(moves: List<MoveEntity>) {
             ).joinToString(" · "),
             fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp,
         )
-        // Exploring goal: new ground this week; tap to change the target.
+        // Exploring goal: new ground this week (the target is set in Settings).
         if (r.newGroundM != null) {
             val goal = goalKm
-            var picking by remember { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr(R.string.move_explore_goal), fontSize = 12.5.sp, color = colors.dim)
                         Text(tr(R.string.move_explore_x_of_y, "%.1f".format(r.newGroundM / 1000), goal), fontSize = 12.5.sp, fontFamily = Mono, color = colors.text)
-                    }
-                    Box {
-                        EditChip(tr(R.string.move_goal_x_km, goal)) { picking = true }
-                        androidx.compose.material3.DropdownMenu(picking, { picking = false }, containerColor = colors.surf) {
-                            EXPLORE_GOALS.forEach { km ->
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(tr(R.string.move_goal_x_km, km), color = if (km == goal) ac.txt(colors.dark) else colors.text, fontWeight = if (km == goal) FontWeight.Bold else FontWeight.Normal) },
-                                    onClick = { goalKm = km; prefs.exploreGoalKm = km; picking = false },
-                                )
-                            }
-                        }
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.border)) {
@@ -525,16 +500,18 @@ private fun WeekCard(moves: List<MoveEntity>) {
     Spacer(Modifier.height(16.dp))
 }
 
-/** A full-width row that leads to another page of Move. */
+/** A tile leading to another page of Move: history, routes, heatmap. */
 @Composable
-private fun NavButton(label: String, onClick: () -> Unit) {
+private fun Shortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, count: String?, modifier: Modifier, onClick: () -> Unit) {
     val colors = Quiver.colors
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).glass(colors, RoundedCornerShape(14.dp)).clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    val ac = Accents.Move
+    Column(
+        modifier.glass(colors, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.dim)
+        Icon(icon, null, Modifier.size(22.dp), tint = ac.iconColor(colors.dark))
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.text, maxLines = 1)
+        Text(count ?: " ", fontSize = 11.5.sp, fontFamily = Mono, color = colors.dim)
     }
 }
 
@@ -1084,7 +1061,7 @@ private fun PaceLegend() {
     val colors = Quiver.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(tr(R.string.move_pace_slower), fontSize = 11.sp, color = colors.dim)
-        Box(Modifier.width(54.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brush.horizontalGradient(listOf(ac.a.copy(alpha = 0.25f), ac.a))))
+        Box(Modifier.width(54.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brush.horizontalGradient(listOf(Color(PaceColours.SLOW), Color(PaceColours.MID), Color(PaceColours.FAST)))))
         Text(tr(R.string.move_pace_faster), fontSize = 11.sp, color = colors.dim)
     }
 }
@@ -1443,7 +1420,7 @@ internal fun ConfirmDialog(title: String, body: String, action: String, onDismis
 }
 
 @Composable
-private fun WeightDialog(current: Double, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+internal fun WeightDialog(current: Double, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     val colors = Quiver.colors
     var text by remember { mutableStateOf("%.0f".format(current)) }
     Dialog(onDismissRequest = onDismiss) {
@@ -1529,7 +1506,20 @@ private fun HeatmapScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         HeatMap(
             routes, ac.a, colors.dark,
-            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp).padding(bottom = 120.dp).clip(RoundedCornerShape(24.dp)),
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp)),
         )
+        // How the glow reads: deep red where you've been once, white-hot where you go most.
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 120.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tr(R.string.move_heat_rarely), fontSize = 11.sp, color = colors.dim)
+            Box(
+                Modifier.width(110.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(
+                    Brush.horizontalGradient(listOf(Color(0x8CB91C1C), Color(0xFFEA580C), Color(0xFFF59E0B), Color(0xFFFDE047), Color(0xFFFFFBEB))),
+                ),
+            )
+            Text(tr(R.string.move_heat_often), fontSize = 11.sp, color = colors.dim)
+        }
     }
 }

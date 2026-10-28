@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -54,30 +56,103 @@ import com.kamboji.quiver.ui.theme.Display
 import com.kamboji.quiver.ui.theme.Mono
 import com.kamboji.quiver.ui.theme.Quiver
 
-/** Picks an interval workout for the next recording (or none), from presets or built by hand. */
+/**
+ * Interval training, optional: off it's one small "+ Intervals" chip; on, it
+ * names the workout with a cross to drop it. Reps of hard effort with rests
+ * between, and the voice says when to go and when to ease off.
+ */
 @Composable
 internal fun WorkoutPicker(plan: Intervals.Plan?, onPick: (Intervals.Plan?) -> Unit) {
     val colors = Quiver.colors
     val ac = Accents.Move
     var open by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(R.string.workout_title), Modifier.weight(1f), fontSize = 12.5.sp, color = colors.dim)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
-            EditChip(plan?.let { MoveFormat.plan(it) } ?: tr(R.string.workout_none)) { open = true }
+            val shape = RoundedCornerShape(10.dp)
+            Row(
+                Modifier.heightIn(min = 36.dp).clip(shape)
+                    .background(if (plan != null) ac.glow.copy(alpha = 0.12f) else Color.Transparent)
+                    .border(1.dp, if (plan != null) ac.txt(colors.dark) else colors.border, shape)
+                    .clickable { open = true }.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Outlined.Timer, null, Modifier.size(16.dp), tint = if (plan != null) ac.txt(colors.dark) else colors.dim)
+                Text(
+                    plan?.let { tr(R.string.workout_on_x, MoveFormat.plan(it)) } ?: tr(R.string.workout_add),
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (plan != null) ac.txt(colors.dark) else colors.dim,
+                )
+            }
             DropdownMenu(open, { open = false }, containerColor = colors.surf) {
+                Text(
+                    tr(R.string.workout_explain), fontSize = 12.sp, color = colors.dim, lineHeight = 16.sp,
+                    modifier = Modifier.width(260.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                )
                 @Composable
                 fun item(label: String, chosen: Boolean, onClick: () -> Unit) = DropdownMenuItem(
                     text = { Text(label, color = if (chosen) ac.txt(colors.dark) else colors.text, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal) },
                     onClick = { open = false; onClick() },
                 )
-                item(tr(R.string.workout_none), plan == null) { onPick(null) }
                 Intervals.presets.forEach { p -> item(MoveFormat.plan(p), p == plan) { onPick(p) } }
                 item(tr(R.string.workout_custom), plan != null && plan !in Intervals.presets) { custom = true }
             }
         }
+        if (plan != null) Box(
+            Modifier.size(32.dp).clip(CircleShape).clickable { onPick(null) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Close, tr(R.string.workout_remove), Modifier.size(16.dp), tint = colors.dim) }
     }
     if (custom) CustomWorkoutDialog(plan ?: Intervals.presets.first(), onDismiss = { custom = false }) { custom = false; onPick(it) }
+}
+
+/** Settings row: body weight, which calories are worked out from. */
+@Composable
+fun WeightRow() {
+    val colors = Quiver.colors
+    val context = LocalContext.current
+    val prefs = remember { MovePrefs(context) }
+    var weight by remember { mutableStateOf(prefs.weightKg) }
+    var editing by remember { mutableStateOf(false) }
+    SettingRow(tr(R.string.move_your_weight), tr(R.string.move_only_used_to_estimate_calories)) {
+        EditChip(tr(R.string.move_weight_x, "%.0f".format(weight))) { editing = true }
+    }
+    if (editing) WeightDialog(weight, onDismiss = { editing = false }) { prefs.weightKg = it; weight = it; editing = false }
+}
+
+/** Settings row: the weekly new-ground target shown on Move's week card. */
+@Composable
+fun ExploreGoalRow() {
+    val colors = Quiver.colors
+    val ac = Accents.Move
+    val context = LocalContext.current
+    val prefs = remember { MovePrefs(context) }
+    var goal by remember { mutableStateOf(prefs.exploreGoalKm) }
+    var open by remember { mutableStateOf(false) }
+    SettingRow(tr(R.string.move_explore_goal_setting), tr(R.string.move_explore_goal_setting_sub)) {
+        Box {
+            EditChip(tr(R.string.move_goal_x_km, goal)) { open = true }
+            DropdownMenu(open, { open = false }, containerColor = colors.surf) {
+                EXPLORE_GOALS.forEach { km ->
+                    DropdownMenuItem(
+                        text = { Text(tr(R.string.move_goal_x_km, km), color = if (km == goal) ac.txt(colors.dark) else colors.text, fontWeight = if (km == goal) FontWeight.Bold else FontWeight.Normal) },
+                        onClick = { goal = km; prefs.exploreGoalKm = km; open = false },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, sub: String, trailing: @Composable () -> Unit) {
+    val colors = Quiver.colors
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+            Text(sub, fontSize = 12.sp, color = colors.dim)
+        }
+        trailing()
+    }
 }
 
 @Composable

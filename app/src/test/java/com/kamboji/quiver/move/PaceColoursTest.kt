@@ -13,11 +13,14 @@ class PaceColoursTest {
             val last = fixes.last()
             fixes += Fix(last.t + 1_000, last.lat + speed / 111_195.0, 77.0, 3f, null, null)
         }
-        val b = PaceColours.buckets(fixes, 6)
-        assertEquals(100, b.size)
-        assertEquals(0, b[10])
-        assertEquals(5, b[90])
-        assertTrue(b.toList().subList(0, 45).all { it == 0 })
+        val levels = PaceColours.levels(fixes)
+        assertTrue(levels.first() < levels.last()) // slow start, fast finish
+        assertEquals(PaceColours.SLOW, PaceColours.colour(0.0))
+        assertEquals(PaceColours.MID, PaceColours.colour(0.5))
+        assertEquals(PaceColours.FAST, PaceColours.colour(1.0))
+        assertEquals(100, levels.size)
+        assertEquals(0.0, levels[10], 1e-6)
+        assertEquals(1.0, levels[90], 1e-6)
     }
 
     @Test fun profileFollowsSpeedAndSkipsPauses() {
