@@ -50,6 +50,7 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,6 +121,19 @@ fun CurrencyScreen(state: QuiverState) {
     val ac = Accents.Currency
     val vm: CurrencyViewModel = viewModel()
     LaunchedEffect(Unit) { vm.ensureLoaded() }
+    // Back online after a failed or offline load: fetch again rather than waiting for a reopen.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    DisposableEffect(Unit) {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val c = vm.converter.value
+                if (c is Ui.Error || (c as? Ui.Data)?.value?.isStale == true) { vm.loadConverter(); vm.loadSeries(); vm.loadRates() }
+            }
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { cm?.unregisterNetworkCallback(callback) } }
+    }
     var tab by remember { mutableStateOf("convert") }
     var pickerFor by remember { mutableStateOf<String?>(null) } // "from" | "to" | null
 
@@ -187,15 +201,22 @@ private fun ConvertTab(vm: CurrencyViewModel, ac: Accent, openPicker: (String) -
 
         // rate + freshness
         Spacer(Modifier.height(12.dp))
+        // Amber whenever the numbers aren't live: saved rates offline, or none at all yet.
         val stale = cached?.isStale == true
+        val warn = stale || cached == null
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(if (stale) Color(0xFFFBBF24) else upColor(colors.flat)))
+            Box(Modifier.size(7.dp).clip(CircleShape).background(if (warn) Color(0xFFFBBF24) else upColor(colors.flat)))
             Text(
                 listOfNotNull(
                     rate?.let { "1 ${vm.from} = ${fmt4(it)} ${vm.to}" },
-                    if (stale) tr(R.string.currency_offline_showing_last_saved_rates) else tr(R.string.currency_live_rates_updated_just_now),
+                    when {
+                        converter is Ui.Error -> tr(R.string.currency_no_rates_offline)
+                        cached == null -> tr(R.string.currency_loading_rates)
+                        stale -> tr(R.string.currency_offline_showing_last_saved_rates)
+                        else -> tr(R.string.currency_live_rates_updated_just_now)
+                    },
                 ).joinToString(" · "),
-                fontSize = 12.5.sp, color = if (stale) Color(0xFFFBBF24) else colors.dim,
+                fontSize = 12.5.sp, color = if (warn) Color(0xFFFBBF24) else colors.dim,
             )
         }
 

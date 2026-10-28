@@ -191,6 +191,7 @@
     <string name="currency_loading_trend">Loading trend…</string>
     <string name="currency_no_rate_alerts">No rate alerts</string>
     <string name="currency_no_trend_data">No trend data</string>
+    <string name="currency_no_rates_offline">No rates yet · connect to the internet</string>
     <string name="currency_offline_showing_last_saved_rates">Offline · showing last saved rates</string>
     <string name="currency_rate_unavailable">rate unavailable</string>
     <string name="currency_rates">Rates</string>
