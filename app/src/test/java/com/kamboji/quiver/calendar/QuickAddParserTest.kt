@@ -132,4 +132,15 @@ class QuickAddParserTest {
         val mr = QuickAddParser.parse("उद्या संध्याकाळी ६ वाजता डेंटिस्ट")!!
         assertNull(mr.timeText)
     }
+
+    @Test fun monthNameDates() {
+        val today = java.time.LocalDate.of(2026, 10, 28)
+        assertEquals(QuickAddParser.Result("dentist", "2026-11-05", "3:00 pm"), QuickAddParser.parse("dentist 5 nov 3pm", today))
+        assertEquals(QuickAddParser.Result("trip", "2026-12-24", null), QuickAddParser.parse("trip on december 24th", today))
+        // Already past this year: next year.
+        assertEquals(QuickAddParser.Result("taxes", "2027-03-31", null), QuickAddParser.parse("taxes 31st of march", today))
+        // No such day: left in the title, not turned into a wrong date.
+        assertEquals(QuickAddParser.Result("meeting 31 feb", null, null), QuickAddParser.parse("meeting 31 feb", today))
+        assertEquals(QuickAddParser.Result("leap day", "2028-02-29", null), QuickAddParser.parse("leap day 29 feb", today))
+    }
 }
