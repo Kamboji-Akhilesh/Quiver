@@ -17,9 +17,9 @@ object BestEfforts {
 
     // Strava's standard best-effort distances for runs; round numbers for the rest.
     fun distances(type: MoveType): List<Int> = when (type) {
-        MoveType.Run -> listOf(400, 1_000, 1_609, 5_000, 10_000, 21_098, 42_195)
-        MoveType.Walk -> listOf(1_000, 5_000, 10_000)
-        MoveType.Hike -> listOf(1_000, 5_000, 10_000, 20_000)
+        MoveType.Run -> listOf(400, 1_000, 1_609, 2_000, 5_000, 10_000, 21_098, 42_195)
+        MoveType.Walk -> listOf(1_000, 2_000, 5_000, 10_000)
+        MoveType.Hike -> listOf(1_000, 2_000, 5_000, 10_000, 20_000)
         MoveType.Ride -> listOf(5_000, 10_000, 20_000, 40_000, 50_000, 100_000)
     }
 

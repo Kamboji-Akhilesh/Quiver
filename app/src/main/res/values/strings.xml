@@ -644,4 +644,21 @@
     <string name="move_save_video">Save video</string>
     <string name="move_video_saved">Replay saved to Movies/Quiver</string>
     <string name="move_video_failed">Couldn\'t save the video</string>
+    <string name="records_title">Records</string>
+    <string name="records_all">All records</string>
+    <string name="records_explored_x">of ground explored for the first time on a %1$s</string>
+    <string name="records_how">Tap a record to see the ones it replaced. Fastest times can come from any stretch of an activity.</string>
+    <string name="records_broken_x">beat %1$d earlier</string>
+    <string name="records_fastest_x">Fastest %1$s</string>
+    <string name="records_best_pace">Best average pace (1 km+)</string>
+    <string name="records_longest_distance">Longest distance</string>
+    <string name="records_longest_time">Longest moving time</string>
+    <string name="records_most_climb">Most elevation gain</string>
+    <string name="records_most_calories">Most calories</string>
+    <string name="records_most_steps">Most steps</string>
+    <string name="records_most_new_ground">Most new ground</string>
+    <string name="move_chart_touch">Touch the graph to read it</string>
+    <string name="move_no_elevation">No elevation for this one: the phone reported the same altitude the whole way (it has no barometer, and GPS gave no height).</string>
+    <string name="move_new_ground">New ground</string>
+    <string name="move_new_ground_x_y">%1$s · %2$d%% of the route</string>
 </resources>

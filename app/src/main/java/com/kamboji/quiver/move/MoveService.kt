@@ -326,10 +326,18 @@ class MoveService : Service(), SensorEventListener {
 
 /** Closes activities whose recording was killed by the OS, from their saved points. */
 object MoveRecovery {
-    /** Best efforts for activities recorded before PRs existed. Once per activity ("-" marks "none"). */
+    /**
+     * Best efforts for activities recorded before PRs existed, or before a distance
+     * was added (2 km): any distance it's long enough for but has no effort for.
+     * "-" marks "none long enough".
+     */
     suspend fun backfillBests(context: Context) {
         val dao = MoveDatabase.get(context).dao()
-        dao.allFinished().filter { it.bests.isEmpty() && !it.auto }.forEach { m ->
+        dao.allFinished().filter { m ->
+            if (m.auto) return@filter false
+            val have = BestEfforts.decode(m.bests).map { it.distanceM }
+            m.bests.isEmpty() || BestEfforts.distances(m.moveType).any { it < m.distanceM - 1 && it !in have }
+        }.forEach { m ->
             val f = MoveSummary.replay(m.moveType, dao.points(m.id))
             dao.update(m.copy(bests = BestEfforts.encode(BestEfforts.compute(f.track, BestEfforts.distances(m.moveType), f.distanceM))))
         }

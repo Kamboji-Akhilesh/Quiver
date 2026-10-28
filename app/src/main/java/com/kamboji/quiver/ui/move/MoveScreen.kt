@@ -1,5 +1,10 @@
 package com.kamboji.quiver.ui.move
 
+import androidx.compose.material.icons.outlined.Explore
+import com.kamboji.quiver.move.NewGround
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -132,6 +137,7 @@ fun MoveScreen(state: QuiverState) {
     var detailId by remember { mutableStateOf<Long?>(null) }
     var showActivity by remember { mutableStateOf(false) }
     var showHeatmap by remember { mutableStateOf(false) }
+    var showRecords by remember { mutableStateOf(false) }
 
     // Recording ended → open its summary, once.
     LaunchedEffect(finished) {
@@ -149,14 +155,18 @@ fun MoveScreen(state: QuiverState) {
         }
         showActivity -> ActivityScreen(onBack = { showActivity = false }) { detailId = it }
         showHeatmap -> HeatmapScreen { showHeatmap = false }
-        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }) { detailId = it }
+        showRecords -> {
+            BackHandler { showRecords = false }
+            RecordsScreen(onBack = { showRecords = false }) { detailId = it }
+        }
+        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }) { detailId = it }
     }
 }
 
 // ---------------------------------------------------------------- home
 
 @Composable
-private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onOpen: (Long) -> Unit) {
+private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onRecords: () -> Unit, onOpen: (Long) -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
@@ -215,7 +225,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             }
 
             Spacer(Modifier.height(16.dp))
-            Records(moves, onOpen)
+            Records(moves, onRecords, onOpen)
 
             SectionLabel(tr(R.string.move_activities), trailing = {
                 if (moves.any { !it.auto && it.preview.isNotEmpty() }) Text(
@@ -317,35 +327,38 @@ private fun StepsCard(moves: List<MoveEntity>, onOpen: () -> Unit) {
 
 /** Current personal records per activity type; tap one to open the activity it came from. */
 @Composable
-private fun Records(moves: List<MoveEntity>, onOpen: (Long) -> Unit) {
+private fun Records(moves: List<MoveEntity>, onAll: () -> Unit, onOpen: (Long) -> Unit) {
     val colors = Quiver.colors
     val ac = Accents.Move
-    val byType = MoveType.entries.map { it to BestEfforts.records(it, moves) }.filter { it.second.isNotEmpty() }
-    if (byType.isEmpty()) {
-        SectionLabel(tr(R.string.move_personal_records))
-        Spacer(Modifier.height(4.dp))
+    // Home shows a taste: the fastest efforts for the type done most recently. Everything else is on Records.
+    val type = moves.firstOrNull { !it.auto }?.moveType
+    val records = type?.let { BestEfforts.records(it, moves) }.orEmpty()
+    SectionLabel(tr(R.string.move_personal_records) + (type?.let { " · " + it.displayName } ?: ""), trailing = {
+        if (records.isNotEmpty()) Text(
+            tr(R.string.records_all), color = ac.txt(colors.dark), fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAll).padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    })
+    Spacer(Modifier.height(4.dp))
+    if (records.isEmpty()) {
         Text(
             tr(R.string.move_no_records_yet), fontSize = 13.sp, color = colors.dim, lineHeight = 18.sp,
             modifier = Modifier.fillMaxWidth().glass(colors).padding(16.dp),
         )
-        Spacer(Modifier.height(16.dp))
-        return
-    }
-    byType.forEach { (type, records) ->
-        SectionLabel(tr(R.string.move_personal_records) + " · " + type.displayName)
-        Spacer(Modifier.height(4.dp))
+    } else {
+        val top = records.take(4)
         Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 4.dp)) {
-            records.forEachIndexed { i, (e, m) ->
+            top.forEachIndexed { i, (e, m) ->
                 Row(Modifier.fillMaxWidth().height(44.dp).clickable { onOpen(m.id) }, verticalAlignment = Alignment.CenterVertically) {
                     Text(BestEfforts.label(e.distanceM), Modifier.weight(1f), fontSize = 14.sp, color = colors.text)
                     Text(formatDate(m.startedAt).substringBefore(" ·"), fontSize = 12.sp, color = colors.faint, modifier = Modifier.padding(end = 12.dp))
                     Text(MoveFormat.duration(e.ms), fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = Mono, color = colors.text)
                 }
-                if (i < records.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                if (i < top.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
             }
         }
-        Spacer(Modifier.height(16.dp))
     }
+    Spacer(Modifier.height(16.dp))
 }
 
 /** A progress ring; a second lap past the goal draws over the first. */
@@ -529,6 +542,31 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
                 if (move.steps > 0) Text(tr(R.string.move_x_kcal, move.calories), fontSize = 12.sp, color = colors.dim)
             }
 
+            // New ground: how much of this route no earlier activity (of any kind) had covered.
+            val newGround by produceState<Double?>(null, move.id) {
+                value = withContext(Dispatchers.IO) {
+                    val visited = HashSet<Long>()
+                    dao.allFinished().filter { !it.auto && it.startedAt < move.startedAt }.forEach { m ->
+                        visited += NewGround.cells(dao.points(m.id).map { it.toFix() }.filter { it.accM <= TrackTuning.MAX_ACCURACY_M })
+                    }
+                    NewGround.newMetres(track, visited)
+                }
+            }
+            newGround?.takeIf { move.distanceM > 0 && track.size > 1 }?.let { m ->
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Outlined.Explore, null, Modifier.size(20.dp), tint = ac.iconColor(colors.dark))
+                    Text(tr(R.string.move_new_ground), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                    Text(
+                        tr(R.string.move_new_ground_x_y, MoveFormat.km(m), (m / move.distanceM * 100).toInt().coerceIn(0, 100)),
+                        fontSize = 13.sp, fontFamily = Mono, color = colors.text,
+                    )
+                }
+            }
+
             val efforts = remember(move) { BestEfforts.decode(move.bests) }
             if (efforts.isNotEmpty()) {
                 val prs = remember(move, allMoves) { BestEfforts.prs(move, allMoves).associateBy { it.effort.distanceM } }
@@ -568,14 +606,27 @@ private fun DetailScreen(state: QuiverState, id: Long, onBack: () -> Unit) {
                 Spacer(Modifier.height(18.dp))
                 SectionLabel(if (type == MoveType.Ride) tr(R.string.move_speed_chart) else tr(R.string.move_pace_chart))
                 Spacer(Modifier.height(4.dp))
-                PaceChart(paces, type, move.distanceM / (move.movingMs / 1000.0).coerceAtLeast(1.0), ac.txt(colors.dark), Modifier.fillMaxWidth().glass(colors).padding(14.dp))
+                val avgMps = move.distanceM / (move.movingMs / 1000.0).coerceAtLeast(1.0)
+                val paceLabel: (Double) -> String = { mps ->
+                    if (type == MoveType.Ride) MoveFormat.speed(mps * 3.6) else MoveFormat.pace((1000 / mps).toLong())
+                }
+                RouteChart(
+                    paces, ac.txt(colors.dark), paceLabel, Modifier.fillMaxWidth().glass(colors).padding(14.dp),
+                    reference = avgMps, referenceLabel = tr(R.string.move_pace_chart_avg, paceLabel(avgMps)), trim = true,
+                )
             }
 
             val profile = remember(track) { elevationProfile(track) }
             if (profile.size > 2) {
                 Spacer(Modifier.height(18.dp))
                 SectionLabel(tr(R.string.move_elevation))
-                ElevationChart(profile, ac.a, Modifier.fillMaxWidth().height(110.dp).glass(colors, RoundedCornerShape(20.dp)).padding(12.dp))
+                Spacer(Modifier.height(4.dp))
+                // Without a barometer some phones report one fixed GPS altitude: say so rather than draw a flat line.
+                if (profile.maxOf { it.second } - profile.minOf { it.second } < 1.0) Text(
+                    tr(R.string.move_no_elevation), fontSize = 13.sp, color = colors.dim, lineHeight = 18.sp,
+                    modifier = Modifier.fillMaxWidth().glass(colors).padding(16.dp),
+                )
+                else RouteChart(profile, ac.txt(colors.dark), { tr(R.string.unit_m, "%.0f".format(it)) }, Modifier.fillMaxWidth().glass(colors).padding(14.dp))
             }
 
             Spacer(Modifier.height(18.dp))
@@ -747,35 +798,68 @@ private fun elevationProfile(track: List<Fix>): List<Pair<Double, Double>> {
 }
 
 /**
- * Pace along the route, faster higher (speed for rides), with the average as
- * a dashed line and the fastest/slowest marked on the side.
+ * A value along the route (pace, elevation): filled line, the extremes on the
+ * right, an optional dashed [reference] (the average), and touch to read it —
+ * the finger's spot shows its distance and value until the next touch.
  */
 @Composable
-private fun PaceChart(points: List<Pair<Double, Double>>, type: MoveType, avgMps: Double, color: Color, modifier: Modifier) {
+private fun RouteChart(
+    points: List<Pair<Double, Double>>,
+    color: Color,
+    label: (Double) -> String,
+    modifier: Modifier,
+    reference: Double? = null,
+    referenceLabel: String? = null,
+    trim: Boolean = false,
+) {
     val colors = Quiver.colors
-    fun label(mps: Double) = if (type == MoveType.Ride) "%.1f".format(mps * 3.6)
-        else (1000 / mps).toLong().let { "%d:%02d".format(it / 60, it % 60) }
-    // Trim the extremes so one GPS hiccup doesn't flatten everything else.
     val sorted = points.map { it.second }.sorted()
-    val lo = sorted[(sorted.size * 0.02).toInt()]
-    val hi = sorted[(sorted.size * 0.98).toInt().coerceAtMost(sorted.lastIndex)]
-    val span = (hi - lo).coerceAtLeast(0.2)
+    // Pace trims the extremes so one GPS hiccup doesn't flatten everything else.
+    val lo = if (trim) sorted[(sorted.size * 0.02).toInt()] else sorted.first()
+    val hi = if (trim) sorted[(sorted.size * 0.98).toInt().coerceAtMost(sorted.lastIndex)] else sorted.last()
+    val span = (hi - lo).takeIf { it > 1e-6 } ?: 1.0
     val maxD = points.last().first.coerceAtLeast(1.0)
+    var picked by remember(points) { mutableStateOf<Int?>(null) }
     Column(modifier) {
+        Text(
+            picked?.let { "${MoveFormat.km(points[it].first)} · ${label(points[it].second)}" } ?: tr(R.string.move_chart_touch),
+            fontSize = 12.sp, fontFamily = if (picked != null) Mono else null, fontWeight = if (picked != null) FontWeight.SemiBold else null,
+            color = if (picked != null) colors.text else colors.faint, modifier = Modifier.padding(bottom = 8.dp),
+        )
         Row(Modifier.fillMaxWidth().height(120.dp)) {
-            Canvas(Modifier.weight(1f).fillMaxSize()) {
-                fun y(v: Double) = (size.height - ((v.coerceIn(lo, hi) - lo) / span * size.height)).toFloat()
-                val line = Path().apply {
-                    points.forEachIndexed { i, (d, v) ->
-                        val x = (d / maxD * size.width).toFloat()
-                        if (i == 0) moveTo(x, y(v)) else lineTo(x, y(v))
+            Canvas(
+                Modifier.weight(1f).fillMaxSize().pointerInput(points) {
+                    // Nearest point to the finger, by distance along the route.
+                    fun pick(x: Float) {
+                        val d = (x / size.width).coerceIn(0f, 1f) * maxD
+                        picked = points.indices.minBy { kotlin.math.abs(points[it].first - d) }
                     }
-                }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        pick(down.position.x)
+                        down.consume()
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { if (it.pressed) { pick(it.position.x); it.consume() } }
+                        } while (event.changes.any { it.pressed })
+                    }
+                },
+            ) {
+                fun x(d: Double) = (d / maxD * size.width).toFloat()
+                fun y(v: Double) = (size.height - ((v.coerceIn(lo, hi) - lo) / span * size.height)).toFloat()
+                val line = Path().apply { points.forEachIndexed { i, (d, v) -> if (i == 0) moveTo(x(d), y(v)) else lineTo(x(d), y(v)) } }
                 val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
                 drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent)))
                 drawPath(line, color, style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                val ay = y(avgMps)
-                drawLine(colors.dim, Offset(0f, ay), Offset(size.width, ay), 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                reference?.let { r ->
+                    drawLine(colors.dim, Offset(0f, y(r)), Offset(size.width, y(r)), 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                }
+                picked?.let { i ->
+                    val (d, v) = points[i]
+                    drawLine(colors.text.copy(alpha = 0.5f), Offset(x(d), 0f), Offset(x(d), size.height), 2f)
+                    drawCircle(colors.bg, 9f, Offset(x(d), y(v)))
+                    drawCircle(color, 6f, Offset(x(d), y(v)))
+                }
             }
             Column(Modifier.padding(start = 8.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Text(label(hi), fontSize = 10.sp, fontFamily = Mono, color = colors.faint)
@@ -784,23 +868,9 @@ private fun PaceChart(points: List<Pair<Double, Double>>, type: MoveType, avgMps
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("0", fontSize = 10.sp, fontFamily = Mono, color = colors.faint)
-            Text(tr(R.string.move_pace_chart_avg, label(avgMps) + if (type == MoveType.Ride) " km/h" else " /km"), fontSize = 10.sp, color = colors.faint)
+            if (referenceLabel != null) Text(referenceLabel, fontSize = 10.sp, color = colors.faint)
             Text(MoveFormat.km(maxD), fontSize = 10.sp, fontFamily = Mono, color = colors.faint)
         }
-    }
-}
-
-@Composable
-private fun ElevationChart(profile: List<Pair<Double, Double>>, color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val maxD = profile.last().first.coerceAtLeast(1.0)
-        val minA = profile.minOf { it.second }
-        val span = (profile.maxOf { it.second } - minA).coerceAtLeast(10.0)
-        fun pt(p: Pair<Double, Double>) = Offset((p.first / maxD * size.width).toFloat(), (size.height - (p.second - minA) / span * size.height).toFloat())
-        val line = Path().apply { profile.forEachIndexed { i, p -> pt(p).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
-        val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent)))
-        drawPath(line, color, style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
