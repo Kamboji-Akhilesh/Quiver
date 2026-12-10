@@ -18,11 +18,12 @@ offline, process death and large fonts. Still to do, mostly on a real phone:
 
 ## Security follow-ups
 
-- [ ] **Release signing (high).** The repo is public and `app/debug.keystore`
-      is committed; the APKs on GitHub Releases are debuggable debug builds
-      signed with it. Make a private release key, keep it in GitHub Actions
-      secrets, have CI build signed non-debuggable release APKs. One-time
-      reinstall needed (export a backup first).
+- [~] **Release signing.** Done in code (2026-12-10): CI builds a signed `Quiver.apk`
+      (full) + `Quiver-play.aab` from the `RELEASE_*` secrets. Still to do: add the 4
+      GitHub secrets (RELEASE_KEYSTORE_B64, _PASSWORD, RELEASE_KEY_ALIAS, _KEY_PASSWORD),
+      back up `~/.quiver-signing/`, and delete the committed `app/debug.keystore` from
+      release use. Package is now `com.quiver.app`, so it installs as a new app:
+      export a backup first.
 - [ ] **AI web search can carry private text off the phone.** The agent can read
       notes/expenses, then search the web with them (DuckDuckGo). Only search
       when the user asks to, or confirm first. Fix the install screen's "never

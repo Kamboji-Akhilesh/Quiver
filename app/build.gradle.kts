@@ -22,6 +22,15 @@ val cartesiaApiKey: String = run {
 // ModelDownloadWorker sends this as a Bearer header and surfaces those codes.
 // Put `HF_TOKEN=hf_...` in local.properties (gitignored) or set it as a CI env
 // var. Empty by default, in which case the in-app model download fails.
+// Release signing. Private key, never committed: set RELEASE_KEYSTORE_FILE (path to
+// a .p12/.jks), RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
+// as env vars (CI secrets) or in local.properties. Unset -> release stays unsigned.
+fun releaseProp(name: String): String? {
+    val props = Properties()
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
+    return System.getenv(name) ?: props.getProperty(name)
+}
+
 val hfToken: String = run {
     val props = Properties()
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
@@ -29,11 +38,11 @@ val hfToken: String = run {
 }
 
 android {
-    namespace = "com.kamboji.quiver"
+    namespace = "com.quiver.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.kamboji.quiver"
+        applicationId = "com.quiver.app"
         minSdk = 29
         targetSdk = 36
         // CI overrides these per build (via the GitHub Actions run number) so each
@@ -82,10 +91,19 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        releaseProp("RELEASE_KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = releaseProp("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = releaseProp("RELEASE_KEY_ALIAS")
+                keyPassword = releaseProp("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
