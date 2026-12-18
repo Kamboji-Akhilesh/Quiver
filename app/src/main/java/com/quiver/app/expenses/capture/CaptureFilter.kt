@@ -35,6 +35,6 @@ object CaptureFilter {
         when (source) {
             Source.UpiApp -> true
             Source.SmsApp -> !smsReaderOn && isBankSender(title)
-            Source.Other -> !isChat && "debited" in body.lowercase()
+            Source.Other -> false // any other app (WhatsApp, shopping, social…) is never a payment
         }
 }

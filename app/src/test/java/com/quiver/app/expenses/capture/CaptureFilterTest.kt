@@ -65,8 +65,8 @@ class CaptureFilterTest {
     }
 
     @Test
-    fun `bank app debit notifications are parsed`() {
-        assertTrue(CaptureFilter.shouldParseNotification(Source.Other, "HDFC Bank", "₹1,200 debited from A/c XX1234", isChat = false, smsReaderOn = false))
+    fun `unlisted apps are never parsed, even with debited in the text`() {
+        assertFalse(CaptureFilter.shouldParseNotification(Source.Other, "HDFC Bank", "₹1,200 debited from A/c XX1234", isChat = false, smsReaderOn = false))
         assertFalse(CaptureFilter.shouldParseNotification(Source.Other, "Swiggy", "Your order of ₹349 is on the way", isChat = false, smsReaderOn = false))
     }
 }

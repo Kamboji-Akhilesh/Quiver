@@ -50,6 +50,10 @@ class PaymentCaptureService : NotificationListenerService() {
             "in.org.npci.upiapp",                      // BHIM
             "com.dreamplug.androidapp",                // CRED
             "in.amazon.mShop.android.shopping",        // Amazon (Pay)
+            "com.snapwork.hdfc",                       // HDFC Bank
+            "com.sbi.lotusintouch",                    // SBI YONO
+            "com.csam.icici.bank.imobile",             // ICICI iMobile
+            "com.axis.mobile",                         // Axis Bank
             // Not WhatsApp: its notifications are mostly chats ("I paid ₹500 for dinner").
         )
 
