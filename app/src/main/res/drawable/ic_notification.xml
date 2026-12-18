@@ -1,10 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's Q (same outline as the launcher icon), cropped to fill the status-bar glyph. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M17,1.01L7,1c-1.1,0 -2,0.9 -2,2v18c0,1.1 0.9,2 2,2h10c1.1,0 2,-0.9 2,-2V3c0,-1.1 -0.9,-1.99 -2,-1.99zM17,19H7V5h10v14zM9.5,8.5h2v1h-2v-1zM12.5,8.5h2v1h-2v-1zM9.5,11h2v1h-2v-1zM12.5,11h2v1h-2v-1z"/>
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group android:translateX="-30" android:translateY="-30">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M54 67.83Q47.5 67.83 43.66 64.26Q39.83 60.69 39.83 54.05V45.78Q39.83 39.14 43.66 35.57Q47.5 32 54 32Q60.5 32 64.34 35.57Q68.17 39.14 68.17 45.78V54.05Q68.17 60.69 64.34 64.26Q60.5 67.83 54 67.83ZM54 62.02Q57.64 62.02 59.66 59.91Q61.68 57.79 61.68 54.25V45.58Q61.68 42.04 59.66 39.92Q57.64 37.81 54 37.81Q50.41 37.81 48.36 39.92Q46.32 42.04 46.32 45.58V54.25Q46.32 57.79 48.36 59.91Q50.41 62.02 54 62.02ZM56.26 76Q53.85 76 52.35 74.5Q50.85 73 50.85 70.49V67.14H57.15V69.5Q57.15 70.98 58.53 70.98H61.43V76Z" />
+    </group>
 </vector>
-

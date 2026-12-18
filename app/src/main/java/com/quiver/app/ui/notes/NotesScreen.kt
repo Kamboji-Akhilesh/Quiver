@@ -17,6 +17,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -391,7 +393,10 @@ private fun NoteEditor(vm: NotesViewModel, id: Long?, onClose: () -> Unit) {
                     contentDescription = tr(R.string.notes_delete), tint = fg,
                 )
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // The body field fills the page down to the colours, so a tap anywhere below the title lands in it.
+            val bodyMin = (maxHeight - 130.dp).coerceAtLeast(160.dp)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
                 if (preview) {
                     if (title.isNotBlank()) Text(title.trim(), color = fg, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, fontFamily = Display, lineHeight = 34.sp, modifier = Modifier.padding(top = 4.dp))
                     Spacer(Modifier.height(12.dp))
@@ -417,11 +422,12 @@ private fun NoteEditor(vm: NotesViewModel, id: Long?, onClose: () -> Unit) {
                             textStyle = TextStyle(color = fg.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 22.sp, fontFamily = Body),
                             cursorBrush = SolidColor(nc.accent),
                             visualTransformation = rememberMarkdownTransformation(16.sp, fg.copy(alpha = 0.9f), fg.copy(alpha = 0.4f), nc.accent),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = bodyMin),
                         )
                     }
                 }
                 Spacer(Modifier.height(40.dp))
+            }
             }
             // bottom panel: note colour, then formatting (edit mode)
             Column(

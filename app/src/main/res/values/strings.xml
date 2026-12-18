@@ -588,8 +588,7 @@
     <string name="brief_screen_x">%1$s of screen time yesterday</string>
     <!-- %1$s "4 feeds" -->
     <string name="brief_blocked_x">%1$s blocked yesterday</string>
-    <string name="brief_moved_x">%1$s km moved this week</string>
-    <string name="brief_last_week_x_y">Last week: %1$s km in %2$d activities</string>
+    <string name="brief_moved_x">%1$s km moved yesterday</string>
     <string name="brief_setting">Morning brief</string>
     <string name="brief_setting_on">Every day at %1$s</string>
     <string name="brief_setting_off">Calendar, spend and screen time in one notification</string>

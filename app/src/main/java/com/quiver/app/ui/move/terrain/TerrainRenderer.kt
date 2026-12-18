@@ -29,6 +29,8 @@ class TerrainRenderer(
     private val accent: Int,
     private val w: Int,
     private val h: Int,
+    /** Straight down on the whole route (a shaded-relief map) instead of the chase camera. */
+    private val topDown: Boolean = false,
     /** "1.20 km · 6:40" for a fraction of the route (from the replay, so it matches the map). */
     private val label: (Float) -> String,
 ) {
@@ -100,21 +102,33 @@ class TerrainRenderer(
         val base = (s.total / 6f).coerceIn(450f, 2_200f)
         val back = base * 1.35f
         val look = base * 1.0f
-        val cx = head[0] - fx * back
-        val cy = head[1] - fy * back
-        val cz = max(head[2] * EXAGGERATION + base * 0.45f, s.ground(cx, cy) * EXAGGERATION + 60f)
-        val tx = head[0] + fx * look
-        val ty = head[1] + fy * look
-        val tz = head[2] * EXAGGERATION
-        var vx = tx - cx; var vy = ty - cy; var vz = tz - cz
-        val vl = sqrt(vx * vx + vy * vy + vz * vz)
-        vx /= vl; vy /= vl; vz /= vl
-        val rl = sqrt(vx * vx + vy * vy)
-        val rx = vy / rl; val ry = -vx / rl
-        val ux = ry * vz; val uy = -rx * vz; val uz = rx * vy - ry * vx
+        val cx: Float; val cy: Float; val cz: Float
+        var vx: Float; var vy: Float; var vz: Float
+        val rx: Float; val ry: Float; val ux: Float; val uy: Float; val uz: Float
         val focal = h * 0.87f
+        if (topDown) {
+            val x0 = s.rx.min(); val x1 = s.rx.max(); val y0 = s.ry.min(); val y1 = s.ry.max()
+            cx = (x0 + x1) / 2; cy = (y0 + y1) / 2
+            val depth = max(max((x1 - x0) * 1.25f * focal / w, (y1 - y0) * 1.25f * focal / h), 400f)
+            cz = depth + s.rz.max() * EXAGGERATION + 400f
+            vx = 0f; vy = 0f; vz = -1f
+            rx = 1f; ry = 0f; ux = 0f; uy = 1f; uz = 0f
+        } else {
+            cx = head[0] - fx * back
+            cy = head[1] - fy * back
+            cz = max(head[2] * EXAGGERATION + base * 0.45f, s.ground(cx, cy) * EXAGGERATION + 60f)
+            val tx = head[0] + fx * look
+            val ty = head[1] + fy * look
+            val tz = head[2] * EXAGGERATION
+            vx = tx - cx; vy = ty - cy; vz = tz - cz
+            val vl = sqrt(vx * vx + vy * vy + vz * vz)
+            vx /= vl; vy /= vl; vz /= vl
+            val rl = sqrt(vx * vx + vy * vy)
+            rx = vy / rl; ry = -vx / rl
+            ux = ry * vz; uy = -rx * vz; uz = rx * vy - ry * vx
+        }
         val near = 15f
-        val far = base * 16f
+        val far = if (topDown) Float.MAX_VALUE else base * 16f
 
         val ox = w / 2f
         val oy = h * 0.5f

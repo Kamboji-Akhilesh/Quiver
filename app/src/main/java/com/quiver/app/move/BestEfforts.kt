@@ -17,7 +17,7 @@ object BestEfforts {
 
     // Strava's standard best-effort distances for runs; round numbers for the rest.
     fun distances(type: MoveType): List<Int> = when (type) {
-        MoveType.Run -> listOf(400, 1_000, 1_609, 2_000, 5_000, 10_000, 21_098, 42_195)
+        MoveType.Run -> listOf(400, 1_000, 2_000, 5_000, 10_000, 21_098, 42_195)
         MoveType.Walk -> listOf(1_000, 2_000, 5_000, 10_000)
         MoveType.Hike -> listOf(1_000, 2_000, 5_000, 10_000, 20_000)
         MoveType.Ride -> listOf(5_000, 10_000, 20_000, 40_000, 50_000, 100_000)
@@ -62,7 +62,7 @@ object BestEfforts {
     fun decode(s: String): List<Effort> = s.split(';').mapNotNull { part ->
         val (d, ms, end) = part.split(':').takeIf { it.size == 3 } ?: return@mapNotNull null
         Effort(d.toIntOrNull() ?: return@mapNotNull null, ms.toLongOrNull() ?: return@mapNotNull null, end.toLongOrNull() ?: 0)
-    }
+    }.filter { it.distanceM != 1_609 } // the mile was dropped: km only; old activities may still carry it
 
     /** [move]'s efforts that beat every earlier activity of the same type (a PR when set). */
     fun prs(move: MoveEntity, all: List<MoveEntity>): List<Pr> {
@@ -82,7 +82,6 @@ object BestEfforts {
             .sortedBy { it.first.distanceM }
 
     fun label(distanceM: Int): String = when (distanceM) {
-        1_609 -> "1 mile"
         21_098 -> "Half marathon"
         42_195 -> "Marathon"
         else -> if (distanceM < 1_000) "$distanceM m" else "${distanceM / 1_000} km"

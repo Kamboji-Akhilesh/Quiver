@@ -312,7 +312,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
 
             SectionLabel(tr(R.string.common_today))
             // Home shows today; everything older is one tap away, grouped by day.
-            val today = moves.filter { isToday(it.startedAt) }
+            val today = moves.filter { !it.auto && isToday(it.startedAt) }
             if (today.isEmpty()) {
                 Text(
                     if (moves.isEmpty()) tr(R.string.move_no_activities_yet_pick_a) else tr(R.string.move_none_today),
@@ -327,7 +327,7 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             if (moves.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Shortcut(Icons.Outlined.History, tr(R.string.move_history), "${moves.size - today.size}", Modifier.weight(1f), onPast)
+                    Shortcut(Icons.Outlined.History, tr(R.string.move_history), "${moves.count { !it.auto } - today.size}", Modifier.weight(1f), onPast)
                     Shortcut(Icons.Outlined.Route, tr(R.string.routes_title), "${routeCount.size}", Modifier.weight(1f), onRoutes)
                     Shortcut(Icons.Outlined.Whatshot, tr(R.string.move_heatmap), null, Modifier.weight(1f), onHeatmap)
                 }
@@ -1135,7 +1135,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
             val title = MoveSummary.title(move.moveType, move.startedAt)
             val name = "Quiver ${title} ${java.time.LocalDate.now()}"
             // Give the elevation tiles a few seconds if they're still arriving.
-            val terrain = if (!threeD) null else scene ?: withTimeoutOrNull(8_000) { snapshotFlow { scene }.filterNotNull().first() }
+            val terrain = scene ?: withTimeoutOrNull(8_000) { snapshotFlow { scene }.filterNotNull().first() }
             val uri = if (terrain != null) {
                 // Drawn frame by frame, not played: no waiting through the replay first.
                 replay.playing = false
@@ -1145,6 +1145,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                     context, terrain, colors.dark, ac.a.toArgb(), name, replay.durationNs / 1e9f,
                     { f -> replay.label(replay.indexAt(f)) },
                     { t -> replay.distFracAt(t) },
+                    topDown = !threeD,
                 ) { rendering = it }.also { rendering = null }
             } else {
                 replay.restart()
@@ -1195,7 +1196,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                     }
                 }
                 if (scene != null) Row(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp)
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 148.dp)
                         .glass(colors, RoundedCornerShape(18.dp)).padding(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -1203,7 +1204,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                     Pill("3D", threeD, ac, { threeD = true })
                 }
                 Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp)
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 64.dp)
                         .glass(colors, RoundedCornerShape(18.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

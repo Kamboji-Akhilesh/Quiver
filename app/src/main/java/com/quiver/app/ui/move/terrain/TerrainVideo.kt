@@ -46,6 +46,7 @@ object TerrainVideo {
         label: (Float) -> String,
         /** Time fraction (0..1) → fraction of the route, so the video moves at the pace of the activity. */
         pace: (Float) -> Float,
+        topDown: Boolean = false,
         onProgress: (Float) -> Unit,
     ): Uri? {
         val resolver = context.contentResolver
@@ -80,7 +81,7 @@ object TerrainVideo {
                 withContext(thread.asCoroutineDispatcher()) {
                     val gl = GlSink(input, W, H)
                     try {
-                        val renderer = TerrainRenderer(scene, dark, accent, W, H, label)
+                        val renderer = TerrainRenderer(scene, dark, accent, W, H, topDown, label)
                         val frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
                         val moving = (seconds * FPS).toInt().coerceAtLeast(1)
                         val total = moving + FPS * 3 / 2

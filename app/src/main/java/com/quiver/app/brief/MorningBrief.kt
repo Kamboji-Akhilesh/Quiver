@@ -23,8 +23,6 @@ import com.quiver.app.move.data.MoveDatabase
 import com.quiver.app.ui.locale.tr
 import com.quiver.app.ui.locale.trPlural
 import com.quiver.app.widgets.openShellIntent
-import kotlinx.coroutines.flow.first
-import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -32,12 +30,11 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.TimeUnit
 
 /**
  * One notification each morning: today's calendar, yesterday's spend, screen
- * time and blocked feeds, and this week's Move distance. Built on the phone
+ * time, blocked feeds and Move distance. Nothing older than yesterday. Built on the phone
  * from Quiver's own data; nothing is fetched.
  */
 object MorningBrief {
@@ -48,9 +45,7 @@ object MorningBrief {
         val spentYesterdayPaise: Long,
         val screenYesterdayMs: Long?,
         val blockedYesterday: Int,
-        val kmThisWeek: Double,
-        /** Monday only: last week's Move report in one line. */
-        val lastWeek: Pair<Double, Int>? = null,
+        val kmYesterday: Double,
     )
 
     /** Which lines the brief shows, in order. Pure, so it's unit-tested. */
@@ -59,8 +54,7 @@ object MorningBrief {
         if (i.spentYesterdayPaise > 0) add("spent")
         if ((i.screenYesterdayMs ?: 0) >= 60_000) add("screen")
         if (i.blockedYesterday > 0) add("blocked")
-        if (i.kmThisWeek >= 0.1) add("moved")
-        if (i.lastWeek != null && i.lastWeek.second > 0) add("last_week")
+        if (i.kmYesterday >= 0.1) add("moved")
     }
 
     fun lines(i: Inputs): List<String> = keys(i).map {
@@ -70,8 +64,7 @@ object MorningBrief {
             "spent" -> tr(R.string.brief_spent_x, ExpenseMath.formatPaise(i.spentYesterdayPaise))
             "screen" -> tr(R.string.brief_screen_x, ScreenTime.hm(i.screenYesterdayMs!!))
             "blocked" -> tr(R.string.brief_blocked_x, trPlural(R.plurals.count_feeds, i.blockedYesterday))
-            "last_week" -> tr(R.string.brief_last_week_x_y, "%.1f".format(i.lastWeek!!.first), i.lastWeek.second)
-            else -> tr(R.string.brief_moved_x, "%.1f".format(i.kmThisWeek))
+            else -> tr(R.string.brief_moved_x, "%.1f".format(i.kmYesterday))
         }
     }
 
@@ -116,13 +109,11 @@ object MorningBrief {
             .filter { Instant.ofEpochMilli(it.atMillis).atZone(zone).toLocalDate() == yesterday }
             .sumOf { it.amountPaise }
         val screen = if (Edition.full && FocusGate.hasUsageAccess(context)) ScreenTime.forDay(context, yesterday).sumOf { it.second } else null
-        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(zone).toInstant().toEpochMilli()
-        val metres = MoveDatabase.get(context).dao().distanceSince(weekStart).first()
-        val lastWeek = if (today.dayOfWeek != DayOfWeek.MONDAY) null else {
-            val from = today.minusWeeks(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            MoveDatabase.get(context).dao().allFinished().filter { it.startedAt in from until weekStart }.let { w -> w.sumOf { it.distanceM } / 1000 to w.size }
-        }
-        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000, lastWeek)
+        // Only activities started by hand: auto-detected walks aren't "what I did".
+        val from = yesterday.atStartOfDay(zone).toInstant().toEpochMilli()
+        val until = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val metres = MoveDatabase.get(context).dao().allFinished().filter { !it.auto && it.startedAt in from until until }.sumOf { it.distanceM }
+        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000)
     }
 
     internal fun post(context: Context, lines: List<String>) {
