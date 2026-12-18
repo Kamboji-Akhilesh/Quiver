@@ -70,6 +70,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import com.quiver.app.ui.move.terrain.TerrainScene
+import com.quiver.app.ui.move.terrain.TerrainVideo
+import com.quiver.app.ui.move.terrain.TerrainReplayView
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1099,6 +1106,9 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
     var recording by remember { mutableStateOf(false) }
     var shareVideo by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
+    // 3D terrain for the replay; null while loading or when the elevation tiles aren't available (flat flyover then).
+    val scene by produceState<TerrainScene?>(null, track) { value = runCatching { TerrainScene.load(context, track) }.getOrNull() }
+    var rendering by remember { mutableStateOf<Float?>(null) }
     Dialog(onDismissRequest = { if (!recording) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         // Shares the map as it looks now, with the buttons hidden for the moment of the picture.
@@ -1120,13 +1130,27 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
         }
         LaunchedEffect(recording) {
             if (!recording || window == null) return@LaunchedEffect
-            replay.restart()
-            var endedAt = 0L
             val title = MoveSummary.title(move.moveType, move.startedAt)
-            val uri = ReplayVideo.record(context, window, "Quiver ${title} ${java.time.LocalDate.now()}") {
-                // Keep a beat on the finished route before stopping.
-                if (replay.ended && endedAt == 0L) endedAt = System.currentTimeMillis()
-                endedAt != 0L && System.currentTimeMillis() - endedAt > 1_500 || !replay.playing && !replay.ended
+            val name = "Quiver ${title} ${java.time.LocalDate.now()}"
+            // Give the elevation tiles a few seconds if they're still arriving.
+            val terrain = scene ?: withTimeoutOrNull(8_000) { snapshotFlow { scene }.filterNotNull().first() }
+            val uri = if (terrain != null) {
+                // Drawn frame by frame, not played: no waiting through the replay first.
+                replay.playing = false
+                replay.progress = null
+                rendering = 0f
+                TerrainVideo.render(
+                    context, terrain, colors.dark, ac.a.toArgb(), name, replay.durationNs / 1e9f,
+                    { f -> replay.label(replay.indexAt(f)) },
+                ) { rendering = it }.also { rendering = null }
+            } else {
+                replay.restart()
+                var endedAt = 0L
+                ReplayVideo.record(context, window, name) {
+                    // Keep a beat on the finished route before stopping.
+                    if (replay.ended && endedAt == 0L) endedAt = System.currentTimeMillis()
+                    endedAt != 0L && System.currentTimeMillis() - endedAt > 1_500 || !replay.playing && !replay.ended
+                }
             }
             recording = false
             if (uri != null && shareVideo) { shareVideo = false; ShareImage.send(context, uri, "video/mp4"); return@LaunchedEffect }
@@ -1137,8 +1161,18 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
             ).show()
         }
         Box(Modifier.fillMaxSize().background(colors.bg)) {
-            MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = replay.at, labels = labels)
-            ReplayOverlay(replay, top = if (recording) 16.dp else 76.dp)
+            MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = if (scene != null) null else replay.at, labels = labels)
+            val terrain = scene
+            if (terrain != null && replay.progress != null) TerrainReplayView(terrain, replay, colors.dark, ac.a, Modifier.fillMaxSize())
+            // The 3D view draws its own distance/time chip (it's part of the saved video too).
+            ReplayOverlay(replay, top = if (recording) 16.dp else 76.dp, showLabel = terrain == null)
+            rendering?.let {
+                Text(
+                    tr(R.string.move_video_rendering, (it * 100).toInt()),
+                    fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White,
+                    modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color(0xD90F1012)).padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+            }
             // Controls stay out of the saved video and shared pictures.
             if (!recording && !capturing) {
                 Row(

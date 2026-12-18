@@ -122,9 +122,9 @@ fun rememberReplay(track: List<Fix>, prs: List<BestEfforts.Pr>): ReplayState {
 
 /** The distance · time chip and the PR banner, drawn over the map while replaying. */
 @Composable
-fun BoxScope.ReplayOverlay(state: ReplayState, top: androidx.compose.ui.unit.Dp = 10.dp) {
+fun BoxScope.ReplayOverlay(state: ReplayState, top: androidx.compose.ui.unit.Dp = 10.dp, showLabel: Boolean = true) {
     val ac = Accents.Move
-    state.at?.let { f ->
+    if (showLabel) state.at?.let { f ->
         Text(
             state.label(f),
             fontSize = 13.sp, fontFamily = Mono, color = Color.White, fontWeight = FontWeight.Bold,

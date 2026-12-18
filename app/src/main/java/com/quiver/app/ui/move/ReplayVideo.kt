@@ -15,6 +15,7 @@ import android.view.PixelCopy
 import android.view.Window
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -113,10 +114,11 @@ object ReplayVideo {
         }
 
     /** Moves encoded frames into the MP4 until the encoder signals the end. */
-    private suspend fun drain(codec: MediaCodec, muxer: MediaMuxer) = withContext(Dispatchers.IO) {
+    internal suspend fun drain(codec: MediaCodec, muxer: MediaMuxer) = withContext(Dispatchers.IO) {
         val info = MediaCodec.BufferInfo()
         var track = -1
         while (true) {
+            ensureActive()
             val index = codec.dequeueOutputBuffer(info, 10_000)
             when {
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {

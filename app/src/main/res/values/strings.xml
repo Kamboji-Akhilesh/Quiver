@@ -713,6 +713,7 @@
     <string name="move_place_names">Place names</string>
     <string name="move_save_video">Save video</string>
     <string name="move_video_saved">Replay saved to Movies/Quiver</string>
+    <string name="move_video_rendering">Rendering video… %1$d%%</string>
     <string name="move_video_failed">Couldn\'t save the video</string>
     <string name="records_title">Records</string>
     <string name="records_all">All records</string>
