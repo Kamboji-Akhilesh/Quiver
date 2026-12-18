@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import com.quiver.app.screenshots.SmartTimer
 import com.quiver.app.R
 import com.quiver.app.screenshots.data.SettingsManager
 import com.quiver.app.screenshots.data.models.DeleteDelay
@@ -30,10 +31,21 @@ object ScreenshotNotification {
 
         // OCR now — the image is guaranteed to still exist at detection time, so
         // its text is searchable even after auto-clean removes the file later.
-        OcrIndexer.onScreenshot(context, uri)
-
         // Schedule deletion and get the unique work ID (pass notificationId so worker can dismiss it)
         val workId = DeleteWorker.schedule(context, uri, delay, notificationId)
+
+        // Once the text is read, a receipt/ticket gets longer and a code or text-less image shorter.
+        OcrIndexer.onScreenshot(context, uri) { text ->
+            if (!SettingsManager.smartTimers(context)) return@onScreenshot
+            val smart = SmartTimer.pick(text, delay)
+            if (smart == delay) return@onScreenshot
+            // The user already cancelled it or picked their own time: leave that alone.
+            val wm = androidx.work.WorkManager.getInstance(context)
+            if (wm.getWorkInfoById(workId).get()?.state != androidx.work.WorkInfo.State.ENQUEUED) return@onScreenshot
+            wm.cancelWorkById(workId)
+            val newId = DeleteWorker.schedule(context, uri, smart, notificationId)
+            showNotification(context, uri, newId, smart, notificationId)
+        }
 
         // Show the notification
         showNotification(context, uri, workId, delay, notificationId)

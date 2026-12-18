@@ -39,12 +39,13 @@ object ScreenshotOcr {
      * a screenshot that can't be read (already deleted, unreadable) is skipped,
      * never crashes the caller. Returns true if text was indexed.
      */
-    suspend fun index(context: Context, uri: Uri): Boolean {
+    suspend fun index(context: Context, uri: Uri, onText: ((String) -> Unit)? = null): Boolean {
         val meta = metaOf(context, uri) ?: return false
         val text = runCatching { recognize(context, uri) }.getOrElse {
             Log.d("SS_APP", "ScreenshotOcr: recognize failed for $uri: ${it.message}")
             return false
         }
+        onText?.invoke(text)
         if (text.isBlank()) return false
         AppDatabase.getDatabase(context).screenshotTextDao().upsert(
             ScreenshotText(

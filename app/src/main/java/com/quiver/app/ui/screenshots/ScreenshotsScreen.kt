@@ -223,6 +223,15 @@ private fun HomeScreen(state: QuiverState) {
             }
 
             Spacer(Modifier.height(12.dp))
+            var smart by remember { mutableStateOf(SettingsManager.smartTimers(context)) }
+            Row(Modifier.fillMaxWidth().glass(colors).clickable { smart = !smart; SettingsManager.setSmartTimers(context, smart) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Smart timers", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                    Text("Receipts and tickets are kept 2 days; codes and passwords, and images without text, go in 5 minutes.", fontSize = 12.sp, color = colors.dim, lineHeight = 16.sp)
+                }
+                androidx.compose.material3.Switch(smart, { smart = it; SettingsManager.setSmartTimers(context, it) })
+            }
+            Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
                 LinkRow(tr(R.string.shots_deletion_history), tr(R.string.shots_x_in_trash_restorable_for, history.size)) { state.screenshotsScreen = "history" }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))

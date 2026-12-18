@@ -16,8 +16,8 @@ import kotlinx.coroutines.launch
 object OcrIndexer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun onScreenshot(context: Context, uri: Uri) {
+    fun onScreenshot(context: Context, uri: Uri, onText: ((String) -> Unit)? = null) {
         val app = context.applicationContext
-        scope.launch { runCatching { ScreenshotOcr.index(app, uri) } }
+        scope.launch { runCatching { ScreenshotOcr.index(app, uri, onText) } }
     }
 }
