@@ -547,7 +547,7 @@ class MovePrefs(context: Context) {
 
     /** Speak each km's pace during a recording. */
     var voiceSplits: Boolean
-        get() = prefs.getBoolean("voice_splits", true)
+        get() = prefs.getBoolean("voice_splits", false)
         set(v) = prefs.edit().putBoolean("voice_splits", v).apply()
 
     /** Street and place names on Move maps; off by default for a clean map. */
