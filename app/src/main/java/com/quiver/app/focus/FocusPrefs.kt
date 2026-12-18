@@ -17,6 +17,11 @@ class FocusPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_CLOSE_APP, false)
         set(v) = prefs.edit().putBoolean(KEY_CLOSE_APP, v).apply()
 
+    /** Silence social-app notifications while a focus session is on. */
+    var silenceInSession: Boolean
+        get() = prefs.getBoolean("silence_session", true)
+        set(v) = prefs.edit().putBoolean("silence_session", v).apply()
+
     /** Minutes a day the feeds may be watched before blocking starts (0 = block at once). */
     var allowanceMin: Int
         get() = prefs.getInt(KEY_ALLOWANCE, 0)

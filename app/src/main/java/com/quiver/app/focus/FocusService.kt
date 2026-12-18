@@ -40,12 +40,13 @@ class FocusService : AccessibilityService() {
         lastCheck = now
 
         val prefs = FocusPrefs(this)
-        if (!prefs.isBlocked(target)) return
+        val session = FocusSession.active(this)
+        if (!session && !prefs.isBlocked(target)) return
         val root = rootInActiveWindow ?: return
         if (root.packageName != target.pkg) return // already left the app
         if (Log.isLoggable(TAG, Log.VERBOSE)) Log.v(TAG, "${target.pkg} ids: ${visibleIds(root)}")
         if (!isShowing(root, target)) { feedSeenAt = 0; return }
-        if (!FocusPolicy.allowanceUsed(prefs, now, feedSeenAt)) { feedSeenAt = now; return }
+        if (!session && !FocusPolicy.allowanceUsed(prefs, now, feedSeenAt)) { feedSeenAt = now; return }
         feedSeenAt = 0
 
         val action = FocusPolicy.decide(now, lastActionAt, lastAction, prefs.closeApp)

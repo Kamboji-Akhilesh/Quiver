@@ -23,6 +23,9 @@ class PaymentCaptureService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
+        if (sbn.packageName in com.quiver.app.focus.FocusSession.SOCIAL && sbn.isClearable &&
+            com.quiver.app.focus.FocusPrefs(this).silenceInSession && com.quiver.app.focus.FocusSession.active(this)
+        ) { cancelNotification(sbn.key); return }
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
