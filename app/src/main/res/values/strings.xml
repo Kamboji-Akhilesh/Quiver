@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">Quiver</string>
+    <!-- The name under the home-screen icon; the full edition overrides it so it is told apart from the Play one. -->
+    <string name="launcher_name" translatable="false">Quiver</string>
 
     <!-- Launcher shortcuts -->
     <string name="shortcut_new_note">New note</string>
