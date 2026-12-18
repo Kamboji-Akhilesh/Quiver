@@ -57,6 +57,7 @@
                 android:resource="@xml/widget_spend" />
         </receiver>
         <receiver android:name=".screenshots.receiver.CancelReceiver"/>
+        <receiver android:name=".screenshots.receiver.SaveToNotesReceiver"/>
         <service
             android:name=".screenshots.service.ScreenshotService"
             android:exported="false"

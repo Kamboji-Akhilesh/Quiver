@@ -649,6 +649,8 @@
     <string name="settings_theme_dusk_sub">Navy · amber</string>
     <string name="settings_theme_glass">Glass</string>
     <string name="settings_theme_glass_sub">The original</string>
+    <string name="settings_auto_pause">Auto-pause</string>
+    <string name="settings_auto_pause_sub">Pauses when you stop, resumes when you move; a pause over 30 min ends the activity</string>
     <string name="settings_voice_sub">During Move recordings</string>
     <string name="settings_permissions">Permissions &amp; privacy</string>
     <string name="settings_perm_sms">Bank SMS</string>

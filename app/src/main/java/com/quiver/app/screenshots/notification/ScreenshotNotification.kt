@@ -84,6 +84,12 @@ object ScreenshotNotification {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val saveIntent = Intent(context, com.quiver.app.screenshots.receiver.SaveToNotesReceiver::class.java).apply {
+            putExtra("notification_id", notificationId)
+            putExtra("uri", uri.toString())
+        }
+        val savePendingIntent = PendingIntent.getBroadcast(context, notificationId + 3, saveIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
         val text = tr(R.string.shotnotif_will_delete_in_x, delay.displayName)
 
         val notification = Notification.Builder(context, channelId)
@@ -93,6 +99,7 @@ object ScreenshotNotification {
             .setContentText(text)
             .addAction(Notification.Action.Builder(null, tr(R.string.shotnotif_cancel), cancelPendingIntent).build())
             .addAction(Notification.Action.Builder(null, tr(R.string.shotnotif_edit_time), editPendingIntent).build())
+            .addAction(Notification.Action.Builder(null, "Save to Notes", savePendingIntent).build())
             .setAutoCancel(true)
             .setColor(context.getColor(R.color.md_theme_light_primary))
             .build()

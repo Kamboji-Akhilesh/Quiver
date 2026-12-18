@@ -29,10 +29,12 @@ class ExpensesViewModel(app: Application) : AndroidViewModel(app) {
     fun add(amountPaise: Long, category: ExpenseCategory, note: String, atMillis: Long): Expense {
         val expense = Expense(store.nextId(), amountPaise, category, note.trim(), atMillis)
         persist(_expenses.value + expense)
+        runCatching { ExpenseExtras.checkBudget(getApplication()) }
         return expense
     }
 
     fun update(id: Long, amountPaise: Long, category: ExpenseCategory, note: String, atMillis: Long) {
+        ExpenseExtras.remember(getApplication(), note, category)
         // Editing an auto-captured expense IS the review — clear the flag.
         persist(_expenses.value.map {
             if (it.id == id) it.copy(amountPaise = amountPaise, category = category, note = note.trim(), atMillis = atMillis, needsReview = false) else it

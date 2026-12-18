@@ -181,6 +181,20 @@ class TerrainScene(
         private val DARK = intArrayOf(0x24414A, 0x3F6568, 0x8A9578, 0xC4BDA0, 0xF1F1EA)
 
         /** Null if the elevation tiles aren't available (offline, never fetched): callers fall back to the flat flyover. */
+        /** Downloads (and so caches) the elevation tiles for [track], so 3D works later with no signal. */
+        suspend fun prefetch(ctx: Context, track: List<Fix>) {
+            if (track.size < 2) return
+            val lat0 = (track.minOf { it.lat } + track.maxOf { it.lat }) / 2
+            val lon0 = (track.minOf { it.lon } + track.maxOf { it.lon }) / 2
+            val mx = 111_320.0 * cos(Math.toRadians(lat0))
+            val span = max((track.maxOf { it.lon } - track.minOf { it.lon }) * mx, (track.maxOf { it.lat } - track.minOf { it.lat }) * 110_574.0).toFloat()
+            if (span > 80_000f) return
+            val side = span + 2 * max(span * 0.4f, 700f)
+            val halfLat = side / 2 / 110_574.0 * 1.03
+            val halfLon = side / 2 / mx * 1.03
+            Dem.load(ctx, lat0 - halfLat, lat0 + halfLat, lon0 - halfLon, lon0 + halfLon)
+        }
+
         suspend fun load(ctx: Context, track: List<Fix>): TerrainScene? {
             if (track.size < 2) return null
             val stride = max(1, track.size / 1200)

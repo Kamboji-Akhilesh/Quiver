@@ -40,6 +40,9 @@ class ReplayState(val track: List<Fix>, val prs: List<BestEfforts.Pr>) {
     var playing by mutableStateOf(false)
     var banner by mutableStateOf<String?>(null)
 
+    /** Replay speed: 1×, 2× or 4× the real time. */
+    var speed by mutableStateOf(1f)
+
     /** Set when the runner reaches the end; the replay holds there a moment, then resets. */
     var ended by mutableStateOf(false)
 
@@ -126,7 +129,7 @@ fun rememberReplay(track: List<Fix>, prs: List<BestEfforts.Pr>): ReplayState {
         var clock = state.timeFracAt(state.progress ?: 0f)
         while (true) {
             val now = withFrameNanos { it }
-            clock = (clock + (now - last).toFloat() / state.durationNs).coerceAtMost(1f)
+            clock = (clock + (now - last).toFloat() * state.speed / state.durationNs).coerceAtMost(1f)
             val p = state.distFracAt(clock)
             last = now
             state.progress = p

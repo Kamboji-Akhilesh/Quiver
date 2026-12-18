@@ -10,6 +10,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import com.quiver.app.R
+import com.quiver.app.expenses.ExpenseExtras
 import com.quiver.app.expenses.data.Expense
 import com.quiver.app.expenses.data.ExpenseCategory
 import com.quiver.app.expenses.data.ExpenseMath
@@ -28,8 +29,10 @@ object ExpenseCapture {
         if (!CaptureDedup.firstSeen(context, p, atMillis)) return false
         val store = ExpenseStore(context)
         val expense = expense(store.nextId(), p, atMillis, needsReview = true)
+            .let { e -> ExpenseExtras.recall(context, e.note)?.let { e.copy(category = it) } ?: e }
         store.put(expense)
         notifyCaptured(context, expense)
+        runCatching { ExpenseExtras.checkBudget(context) }
         return true
     }
 

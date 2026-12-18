@@ -139,6 +139,9 @@ fun ExpensesScreen(state: QuiverState) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     var sheet by remember { mutableStateOf<ExpSheet?>(null) }
     var showEnable by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var budget by remember { mutableStateOf(com.quiver.app.expenses.ExpenseExtras.budgetPaise(ctx)) }
+    var editBudget by remember { mutableStateOf(false) }
 
     // Deep-link from Home's "Add expense" quick action.
     LaunchedEffect(state.expensesStartNew) {
@@ -147,6 +150,24 @@ fun ExpensesScreen(state: QuiverState) {
 
     val monthList = ExpenseMath.inMonth(all, month)
     val summary = ExpenseMath.summarize(monthList)
+
+    if (editBudget) {
+        var text by remember { mutableStateOf(if (budget > 0) (budget / 100).toString() else "") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editBudget = false },
+            title = { Text("Monthly budget (₹)") },
+            text = { androidx.compose.material3.OutlinedTextField(text, { text = it.filter(Char::isDigit) }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    budget = (text.toLongOrNull() ?: 0L) * 100
+                    com.quiver.app.expenses.ExpenseExtras.setBudget(ctx, budget)
+                    com.quiver.app.expenses.ExpenseExtras.checkBudget(ctx)
+                    editBudget = false
+                }) { Text("Save") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ editBudget = false }) { Text("Cancel") } },
+        )
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -175,6 +196,18 @@ fun ExpensesScreen(state: QuiverState) {
                     Spacer(Modifier.height(6.dp))
                     Text(ExpenseMath.formatPaise(summary.totalPaise), fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = Mono, color = colors.text)
                     Text(trPlural(R.plurals.expenses_this_month, monthList.size), fontSize = 12.5.sp, color = colors.dim)
+                    Spacer(Modifier.height(8.dp))
+                    if (budget > 0) {
+                        val frac = (summary.totalPaise.toFloat() / budget).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.border)) {
+                            Box(Modifier.fillMaxWidth(frac).fillMaxSize().background(if (frac >= 1f) Color(0xFFEF4444) else if (frac >= 0.8f) Color(0xFFFBBF24) else ac.a))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    Text(
+                        if (budget > 0) "Budget ${ExpenseMath.formatPaise(budget)} · ${ExpenseMath.formatPaise((budget - summary.totalPaise).coerceAtLeast(0))} left · edit" else "Set a monthly budget",
+                        fontSize = 12.5.sp, color = ac.a, modifier = Modifier.clickable { editBudget = true },
+                    )
                     if (summary.totalPaise > 0) {
                         Spacer(Modifier.height(14.dp))
                         // stacked category bar
@@ -191,6 +224,21 @@ fun ExpensesScreen(state: QuiverState) {
                                     Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(catColor(cat)))
                                     Text("${cat.displayName} ${ExpenseMath.formatPaise(paise)}", fontSize = 12.sp, color = colors.dim, maxLines = 1)
                                 }
+                            }
+                        }
+                    }
+                }
+
+                val subs = remember(all) { com.quiver.app.expenses.ExpenseExtras.recurring(all) }
+                if (subs.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp)) {
+                        Text("Repeats every month · ${ExpenseMath.formatPaise(subs.sumOf { it.paise })}", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                        subs.take(5).forEach { r ->
+                            Spacer(Modifier.height(6.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(r.note, fontSize = 13.sp, color = colors.dim, maxLines = 1, modifier = Modifier.weight(1f))
+                                Text(ExpenseMath.formatPaise(r.paise), fontSize = 13.sp, fontFamily = Mono, color = colors.text)
                             }
                         }
                     }

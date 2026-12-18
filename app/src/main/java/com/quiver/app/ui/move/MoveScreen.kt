@@ -989,6 +989,8 @@ private fun RouteWithReplay(move: MoveEntity, track: List<Fix>, prs: List<BestEf
     val ac = Accents.Move
     val colors = Quiver.colors
     val replay = rememberReplay(track, prs)
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(track) { runCatching { TerrainScene.prefetch(appContext, track) } }
     var fullScreen by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp))) {
         MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = replay.at)
@@ -1210,6 +1212,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                 ) {
                     ReplayButton(replay)
                     Pill(tr(R.string.move_save_video), false, ac, { replay.playing = false; replay.progress = null; recording = true })
+                    Pill("${replay.speed.toInt()}×", false, ac, { replay.speed = if (replay.speed >= 4f) 1f else replay.speed * 2 })
                     Spacer(Modifier.weight(1f))
                     PaceLegend()
                 }

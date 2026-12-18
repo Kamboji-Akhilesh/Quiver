@@ -238,6 +238,7 @@ class MoveService : Service(), SensorEventListener {
             altM = pressureAltM ?: loc.altitude.takeIf { loc.hasAltitude() },
             speedMps = loc.speed.takeIf { loc.hasSpeed() },
         )
+        autoPauseCheck(loc)
         if (!paused) {
             if (resumedNext) f.breakSegment()
             f.add(fix)
@@ -338,10 +339,30 @@ class MoveService : Service(), SensorEventListener {
         if (MovePrefs(this).voiceSplits) speak(text, "route")
     }
 
+    // Auto-pause: standing still for STILL_MS pauses (traffic lights, a water break); moving again resumes.
+    // A pause left for IDLE_FINISH_MS ends and saves the recording, so a forgotten one doesn't run all day.
+    private var stillSince = 0L
+    private var autoPaused = false
+    private var pausedSince = 0L
+
+    private fun autoPauseCheck(loc: Location) {
+        if (!MovePrefs(this).autoPause || !loc.hasSpeed()) return
+        val now = loc.time
+        if (loc.speed < STILL_MPS) {
+            if (stillSince == 0L) stillSince = now
+            if (!paused && now - stillSince >= STILL_MS) { autoPaused = true; setPaused(true) }
+        } else {
+            stillSince = 0L
+            if (paused && autoPaused && loc.speed > MOVE_AGAIN_MPS) { autoPaused = false; setPaused(false) }
+        }
+        if (paused && pausedSince > 0 && now - pausedSince >= IDLE_FINISH_MS) stop(keep = (filter?.distanceM ?: 0.0) >= 100)
+    }
+
     private fun setPaused(value: Boolean) {
         if (move == null || paused == value) return
         paused = value
-        if (!value) resumedNext = true
+        pausedSince = if (value) System.currentTimeMillis() else 0L
+        if (!value) { resumedNext = true; autoPaused = false; stillSince = 0L }
         publish(forceNotify = true)
     }
 
@@ -496,6 +517,10 @@ class MoveService : Service(), SensorEventListener {
         const val CHANNEL = "quiver_move"
         const val NOTIF_ID = 4_100_001
         const val FLUSH_EVERY = 15
+        const val STILL_MPS = 0.5f
+        const val MOVE_AGAIN_MPS = 1.0f
+        const val STILL_MS = 10_000L
+        const val IDLE_FINISH_MS = 30 * 60_000L
         const val NOTIFY_EVERY_MS = 3_000L
         const val PR_CHANNEL = "quiver_move_pr"
         const val PR_NOTIF_ID = 4_100_002
@@ -549,6 +574,11 @@ class MovePrefs(context: Context) {
     var voiceSplits: Boolean
         get() = prefs.getBoolean("voice_splits", false)
         set(v) = prefs.edit().putBoolean("voice_splits", v).apply()
+
+    /** Pause by itself when you stop moving, resume when you go. */
+    var autoPause: Boolean
+        get() = prefs.getBoolean("auto_pause", true)
+        set(v) = prefs.edit().putBoolean("auto_pause", v).apply()
 
     /** Street and place names on Move maps; off by default for a clean map. */
     var mapLabels: Boolean
