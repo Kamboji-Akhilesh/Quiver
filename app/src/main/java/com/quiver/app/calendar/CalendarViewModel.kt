@@ -46,11 +46,13 @@ class CalendarViewModel(app: Application) : AndroidViewModel(app) {
         val idx = list.indexOfFirst { it.id == entry.id }
         if (idx >= 0) list[idx] = entry else list.add(entry)
         persist(list)
+        TravelBuffer.pending?.let { TravelBuffer.set(getApplication(), entry.id, it); TravelBuffer.pending = null }
         AlertScheduler.reschedule(getApplication(), entry)
         return entry
     }
 
     fun delete(id: Long) {
+        TravelBuffer.set(getApplication(), id, 0)
         AlertScheduler.cancel(getApplication(), id)
         AlertNotifier.cancel(getApplication(), id)
         persist(_entries.value.filterNot { it.id == id })

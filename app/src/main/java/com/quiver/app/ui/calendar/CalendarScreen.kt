@@ -472,6 +472,8 @@ private fun NewEventSheet(day: LocalDate, ac: Accent, editing: CalendarEntry? = 
     var allDay by remember { mutableStateOf(editing?.allDay ?: false) }
     var alert by remember { mutableStateOf(editing?.alertStyle ?: AlertStyle.NOTIFICATION) }
     var lead by remember { mutableStateOf(editing?.alertLead ?: AlertLead.AT_TIME) }
+    val appCtx = LocalContext.current
+    var travel by remember { mutableStateOf(editing?.let { com.quiver.app.calendar.TravelBuffer.get(appCtx, it.id) } ?: 0) }
     var repeatUnit by remember { mutableStateOf(editing?.repeatUnit ?: RepeatUnit.NONE) }
     var repeatInterval by remember { mutableStateOf(editing?.repeatInterval ?: 1) }
     var showTime by remember { mutableStateOf(false) }
@@ -503,6 +505,7 @@ private fun NewEventSheet(day: LocalDate, ac: Accent, editing: CalendarEntry? = 
                         if (!ready) { onInvalid(); return@clickable }
                         // All-day entries keep a 9 AM start so any alert rings in the morning, not at midnight.
                         val start = (if (allDay) date.atTime(9, 0) else date.atTime(hour, minute)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        com.quiver.app.calendar.TravelBuffer.pending = if (type == EntryType.EVENT && alert != AlertStyle.NONE) travel else 0
                         onAdd(
                             CalendarEntry(
                                 id = editing?.id ?: 0L, type = type, title = title.trim(), startMillis = start,
@@ -552,6 +555,12 @@ private fun NewEventSheet(day: LocalDate, ac: Accent, editing: CalendarEntry? = 
                 FieldLabel(tr(R.string.calendar_remind))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AlertLead.entries.forEach { l -> Pill(l.shortName, lead == l, ac, { lead = l }) }
+                }
+            }
+            if (alert != AlertStyle.NONE && type == EntryType.EVENT) {
+                FieldLabel("Travel time (reminds you to leave)")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.quiver.app.calendar.TravelBuffer.OPTIONS.forEach { m -> Pill(if (m == 0) "None" else "$m min", travel == m, ac, { travel = m }) }
                 }
             }
             // repeat

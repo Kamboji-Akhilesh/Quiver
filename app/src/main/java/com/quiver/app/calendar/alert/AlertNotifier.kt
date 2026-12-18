@@ -37,7 +37,11 @@ object AlertNotifier {
         val builder = Notification.Builder(context, ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(entry.title)
-            .setContentText(if (entry.isEvent) tr(R.string.alert_event) else tr(R.string.alert_task))
+            .setContentText(
+                com.quiver.app.calendar.TravelBuffer.get(context, entry.id).takeIf { it > 0 }
+                    ?.let { "Time to leave · starts in ${it + entry.alertLead.minutes} min" }
+                    ?: if (entry.isEvent) tr(R.string.alert_event) else tr(R.string.alert_task),
+            )
             .setContentIntent(open)
             .setAutoCancel(true)
             .setGroup(ALERT_CHANNEL) // never let Android bundle Quiver's notifications — see ExpenseCapture

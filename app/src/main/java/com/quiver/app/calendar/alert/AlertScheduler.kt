@@ -14,7 +14,7 @@ object AlertScheduler {
     fun reschedule(context: Context, entry: CalendarEntry) {
         cancel(context, entry.id)
         if (entry.isTask && entry.done) return
-        val at = entry.nextAlertAfter(System.currentTimeMillis()) ?: return
+        val at = com.quiver.app.calendar.TravelBuffer.shift(entry::nextAlertAfter, System.currentTimeMillis(), com.quiver.app.calendar.TravelBuffer.get(context, entry.id)) ?: return
         scheduleAt(context, entry.id, at)
     }
 
