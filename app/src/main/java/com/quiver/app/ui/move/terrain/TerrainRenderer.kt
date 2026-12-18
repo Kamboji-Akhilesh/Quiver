@@ -93,12 +93,12 @@ class TerrainRenderer(
         if (len > 1f) { fx = dx / len; fy = dy / len }
 
         // Chase camera behind and above, looking a little ahead of the head; never inside a hill.
-        val base = (s.total / 6f).coerceIn(300f, 2_200f)
-        val back = base * 0.9f
-        val look = base * 0.5f
+        val base = (s.total / 6f).coerceIn(450f, 2_200f)
+        val back = base * 1.35f
+        val look = base * 1.0f
         val cx = head[0] - fx * back
         val cy = head[1] - fy * back
-        val cz = max(head[2] * EXAGGERATION + base * 0.55f, s.ground(cx, cy) * EXAGGERATION + 60f)
+        val cz = max(head[2] * EXAGGERATION + base * 0.45f, s.ground(cx, cy) * EXAGGERATION + 60f)
         val tx = head[0] + fx * look
         val ty = head[1] + fy * look
         val tz = head[2] * EXAGGERATION

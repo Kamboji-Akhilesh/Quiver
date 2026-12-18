@@ -125,6 +125,10 @@ private fun HomeScreen(state: QuiverState) {
     val history by remember { dao.getAllHistory() }.collectAsState(emptyList())
     val textDao = remember { AppDatabase.getDatabase(context).screenshotTextDao() }
 
+    // Without all-files access Android asks before every delete. Re-checked when coming back from its settings page.
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val allFiles = remember(focused) { Build.VERSION.SDK_INT < Build.VERSION_CODES.R || android.os.Environment.isExternalStorageManager() }
+
     fun setService(on: Boolean) {
         enabled = on
         SettingsManager.saveServiceEnabled(context, on)
@@ -155,6 +159,21 @@ private fun HomeScreen(state: QuiverState) {
                     Text(if (enabled) tr(R.string.shots_new_screenshots_auto_clean) else tr(R.string.shots_tap_to_resume), fontSize = 12.5.sp, color = colors.dim)
                 }
                 QvToggle(enabled, { setService(!enabled) }, ac)
+            }
+
+            if (!allFiles) {
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.fillMaxWidth().glass(colors).clickable {
+                        runCatching {
+                            context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:${context.packageName}")))
+                        }
+                    }.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(tr(R.string.shots_allow_all_files_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                    Text(tr(R.string.shots_allow_all_files_sub), fontSize = 12.5.sp, color = colors.dim)
+                }
             }
 
             Spacer(Modifier.height(12.dp))

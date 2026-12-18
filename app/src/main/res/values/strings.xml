@@ -656,6 +656,8 @@
     <string name="settings_perm_sms_sub">Logs payments from bank messages</string>
     <string name="settings_perm_notifications">Payment notifications</string>
     <string name="settings_perm_notifications_sub">GPay &amp; PhonePe</string>
+    <string name="shots_allow_all_files_title">Allow all-files access</string>
+    <string name="shots_allow_all_files_sub">Needed to delete screenshots automatically. Without it Android asks you every time. Tap, then switch it on for Quiver.</string>
     <string name="settings_perm_usage">Usage access</string>
     <string name="settings_perm_usage_sub">Screen time and bank-safe Focus</string>
     <string name="settings_perm_activity">Physical activity</string>

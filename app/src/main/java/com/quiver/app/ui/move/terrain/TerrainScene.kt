@@ -164,7 +164,7 @@ class TerrainScene(
             val a = stops[t.toInt()]
             val b = stops[t.toInt() + 1]
             val f = t - t.toInt()
-            val s = 0.5f + 0.5f * shade[k]
+            val s = 0.3f + 0.7f * shade[k]
             fun ch(sh: Int) = (((a shr sh and 0xFF) * (1 - f) + (b shr sh and 0xFF) * f) * s).toInt().coerceIn(0, 255)
             px[k] = (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
         }
@@ -175,7 +175,7 @@ class TerrainScene(
         private const val N = 96
         private const val TEX = 512
         private val LIGHT = intArrayOf(0xB9CDB0.toInt(), 0xD9DDBF.toInt(), 0xE6D9B5.toInt(), 0xCDB79A.toInt(), 0xF2F0EC.toInt())
-        private val DARK = intArrayOf(0x1A2B33, 0x2E4549, 0x6B7468, 0xA39F8C, 0xE4E6E0)
+        private val DARK = intArrayOf(0x24414A, 0x3F6568, 0x8A9578, 0xC4BDA0, 0xF1F1EA)
 
         /** Null if the elevation tiles aren't available (offline, never fetched): callers fall back to the flat flyover. */
         suspend fun load(ctx: Context, track: List<Fix>): TerrainScene? {
@@ -189,11 +189,14 @@ class TerrainScene(
             val xs = pts.map { ((it.lon - lon0) * mx).toFloat() }
             val ys = pts.map { ((it.lat - lat0) * my).toFloat() }
             val span = max(xs.max() - xs.min(), ys.max() - ys.min())
+            // A stray GPS fix far away (or a cross-country trip) would make a meaningless scene: use the flat flyover.
+            android.util.Log.i("Terrain", "load: ${pts.size} pts, span=$span m, centre=$lat0,$lon0")
+            if (span > 80_000f) return null
             // Hills either side of the route: a third of its size, at least 700 m.
             val side = span + 2 * max(span * 0.4f, 700f)
             val halfLat = side / 2 / my * 1.03
             val halfLon = side / 2 / mx * 1.03
-            val dem = Dem.load(ctx, lat0 - halfLat, lat0 + halfLat, lon0 - halfLon, lon0 + halfLon) ?: return null
+            val dem = Dem.load(ctx, lat0 - halfLat, lat0 + halfLat, lon0 - halfLon, lon0 + halfLon) ?: run { android.util.Log.w("Terrain", "elevation tiles unavailable"); return null }
             return withContext(Dispatchers.Default) { build(dem, side, lat0, lon0, mx, my, pts, xs, ys) }
         }
 
@@ -213,8 +216,8 @@ class TerrainScene(
             for (v in 0 until TEX) for (u in 0 until TEX) {
                 val x = -half + (u + 0.5f) * px
                 val y = half - (v + 0.5f) * px
-                val dzdx = (elev(x + px, y) - elev(x - px, y)) / (2 * px) * 1.6f
-                val dzdy = (elev(x, y + px) - elev(x, y - px)) / (2 * px) * 1.6f
+                val dzdx = (elev(x + px, y) - elev(x - px, y)) / (2 * px) * 2.5f
+                val dzdy = (elev(x, y + px) - elev(x, y - px)) / (2 * px) * 2.5f
                 val len = sqrt(dzdx * dzdx + dzdy * dzdy + 1f)
                 val lambert = (-dzdx * -0.5f + -dzdy * 0.5f + 0.7071f) / len
                 shade[v * TEX + u] = (lambert / 0.7071f).coerceIn(0f, 1.5f) / 1.5f

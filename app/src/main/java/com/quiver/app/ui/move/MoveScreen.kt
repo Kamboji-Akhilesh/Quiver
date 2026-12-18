@@ -1107,7 +1107,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
     var shareVideo by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     // 3D terrain for the replay; null while loading or when the elevation tiles aren't available (flat flyover then).
-    val scene by produceState<TerrainScene?>(null, track) { value = runCatching { TerrainScene.load(context, track) }.getOrNull() }
+    val scene by produceState<TerrainScene?>(null, track) { value = runCatching { TerrainScene.load(context, track) }.onFailure { android.util.Log.w("Terrain", "3D scene failed", it) }.getOrNull() }
     var rendering by remember { mutableStateOf<Float?>(null) }
     Dialog(onDismissRequest = { if (!recording) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
