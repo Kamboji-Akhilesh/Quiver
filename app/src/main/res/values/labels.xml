@@ -97,7 +97,8 @@
     <string name="move_stat_kcal">kcal</string>
     <string name="move_kilometres">kilometres</string>
     <!-- %1$s is the weight number -->
-    <string name="move_calories_use_x">Calories use %1$s kg · change</string>
+    <string name="move_calories_use_x">Calories use your weight</string>
+    <string name="move_weight_x">%1$s kg</string>
     <string name="unit_kg">kg</string>
     <string name="unit_m">%1$s m</string>
 

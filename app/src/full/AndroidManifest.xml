@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The full edition only (see Edition.kt): Expenses, Focus and Screenshots, and the
+     permissions Google Play restricts, merged over src/main/AndroidManifest.xml. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <!-- Bank-SMS expense capture (on-device only; non-bank senders are never parsed). -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <!-- Focus gate (focus/FocusGate.kt): see which app is in front, and switch the
+         Focus accessibility service on only inside YouTube/Instagram so banking
+         apps never see it. Both are granted by the user by hand, never prompted. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+
+    <!-- Screen time (focus/ScreenTime.kt) names apps and skips the home screen; Android 11+
+         hides other apps unless declared. Launchable apps + home only, not QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage"/>
+
+    <application>
+        <activity
+            android:name=".screenshots.ui.DeleteConfirmActivity"
+            android:theme="@style/Theme.Quiver.Dialog"
+            android:excludeFromRecents="true"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""/>
+        <activity
+            android:name=".screenshots.ui.EditDelayActivity"
+            android:theme="@style/Theme.Quiver.Share"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""/>
+        <receiver
+            android:name=".widgets.SpendWidgetReceiver"
+            android:label="@string/widget_spend_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_spend" />
+        </receiver>
+        <receiver android:name=".screenshots.receiver.CancelReceiver"/>
+        <receiver android:name=".screenshots.receiver.SaveToNotesReceiver"/>
+        <service
+            android:name=".screenshots.service.ScreenshotService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Auto-captures UPI/bank payment notifications into Expenses. Works
+             only after the user grants notification access; all parsing stays
+             on-device. -->
+        <service
+            android:name=".expenses.capture.PaymentCaptureService"
+            android:exported="false"
+            android:label="Quiver expense capture"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Bank-SMS expense capture: SMS_RECEIVED only schedules an inbox scan (SmsCapture). -->
+        <receiver
+            android:name=".expenses.capture.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+        <!-- Focus: Shorts/Reels blocker. Only sees YouTube + Instagram (see focus_service.xml). -->
+        <service
+            android:name=".focus.FocusService"
+            android:exported="false"
+            android:label="Quiver Focus (Shorts &amp; Reels blocker)"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/focus_service" />
+        </service>
+        <service
+            android:name=".focus.FocusGateService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Switches the user's own Shorts/Reels blocker on only while YouTube or Instagram is in the foreground." />
+        </service>
+    </application>
+</manifest>

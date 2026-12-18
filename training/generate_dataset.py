@@ -5,7 +5,7 @@ Reads dataset/seed.jsonl and writes dataset.jsonl in chat-messages format:
                  {"role":"assistant","content":<tool-call JSON>}], "kind": ...}
 
 The user message is the EXACT prompt QuiverAgent builds at runtime
-(app/src/main/java/com/kamboji/quiver/ai/agent/QuiverAgent.kt — keep TEMPLATE,
+(app/src/main/java/com/quiver/app/ai/agent/QuiverAgent.kt — keep TEMPLATE,
 SPEC_TEXT and the block builders in byte-for-byte sync with it), so the model
 sees identical text in training and production.
 

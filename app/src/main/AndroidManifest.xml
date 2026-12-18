@@ -1,52 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- Shared by both editions. Expenses, Focus and Screenshots, and the permissions
+         Play restricts for them, live in src/full/AndroidManifest.xml. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Quiver AI voice input (speech-to-text). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <!-- Bank-SMS expense capture (on-device only; non-bank senders are never parsed). -->
-    <uses-permission android:name="android.permission.READ_SMS"/>
-    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <!-- Move tracker: precise GPS while recording (foreground service only — no background location), step counter. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <!-- Bluetooth heart-rate sensors (Move). Scanning never derives location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
+    <!-- Health Connect: Move writes finished activities (opt-in, Settings). -->
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE"/>
+    <uses-permission android:name="android.permission.health.WRITE_DISTANCE"/>
+    <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.WRITE_STEPS"/>
+    <uses-permission android:name="android.permission.health.WRITE_ELEVATION_GAINED"/>
+    <uses-permission android:name="android.permission.health.WRITE_HEART_RATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Focus gate (focus/FocusGate.kt): see which app is in front, and switch the
-         Focus accessibility service on only inside YouTube/Instagram so banking
-         apps never see it. Both are granted by the user by hand, never prompted. -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions"/>
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
-        tools:ignore="ProtectedPermissions"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-
-    <!-- Screen time (focus/ScreenTime.kt) names apps and skips the home screen; Android 11+
-         hides other apps unless declared. Launchable apps + home only, not QUERY_ALL_PACKAGES. -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
-    </queries>
     <!-- Calendar exact-time alerts. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- Keep reminder alarms firing on aggressive (OEM) battery managers. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage"/>
+
+    <queries>
+        <!-- Health Connect as an app (Android 13 and older). -->
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
 
     <application
         android:name=".QuiverApplication"
@@ -54,7 +48,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="@string/launcher_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Quiver">
@@ -76,10 +70,32 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Health Connect's "why this app needs access" link (Android 13 and older). -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Health Connect's privacy links (Android 14+), shown with the permission request: open Settings. -->
+        <activity-alias
+            android:name=".ui.shell.HealthPermissionsAlias"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".ui.shell.QuiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Quiver's own way into the shell (Move quick-start widget, share router): not exported,
+             so other apps can't start a recording or make the shell show their text. -->
+        <activity-alias
+            android:name=".ui.shell.InternalEntry"
+            android:exported="false"
+            android:targetActivity=".ui.shell.QuiverActivity" />
         <!-- Receives ACTION_SEND so shared text/images flow into Quiver: text
              becomes a note / task / expense / AI question, images get a
              scheduled screenshot cleanup. -->
@@ -116,19 +132,6 @@
         <receiver
             android:name=".calendar.alert.AlertActionReceiver"
             android:exported="false"/>
-        <activity
-            android:name=".screenshots.ui.DeleteConfirmActivity"
-            android:theme="@style/Theme.Quiver.Dialog"
-            android:excludeFromRecents="true"
-            android:showOnLockScreen="true"
-            android:turnScreenOn="true"
-            android:launchMode="singleInstance"
-            android:taskAffinity=""/>
-        <activity
-            android:name=".screenshots.ui.EditDelayActivity"
-            android:theme="@style/Theme.Quiver.Share"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""/>
 
         <!-- Home-screen widgets (Glance) -->
         <receiver
@@ -153,20 +156,31 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_actions" />
         </receiver>
+
         <receiver
-            android:name=".widgets.SpendWidgetReceiver"
-            android:label="@string/widget_spend_label"
+            android:name=".widgets.MoveWidgetReceiver"
+            android:label="@string/widget_move_label"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_spend" />
+                android:resource="@xml/widget_move" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MoveStartWidgetReceiver"
+            android:label="@string/widget_move_start_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_move_start" />
         </receiver>
 
         <!-- Broadcast Receivers -->
-        <receiver android:name=".screenshots.receiver.CancelReceiver"/>
         <receiver
             android:name=".screenshots.receiver.BootReceiver"
             android:exported="false">
@@ -184,37 +198,11 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-        <service
-            android:name=".screenshots.service.ScreenshotService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
         <!-- Runs Quiver AI agent tasks so they finish even if the app is closed. -->
         <service
             android:name=".ai.agent.AiAgentService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <!-- Auto-captures UPI/bank payment notifications into Expenses. Works
-             only after the user grants notification access; all parsing stays
-             on-device. -->
-        <service
-            android:name=".expenses.capture.PaymentCaptureService"
-            android:exported="false"
-            android:label="Quiver expense capture"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
-        <!-- Bank-SMS expense capture: SMS_RECEIVED only schedules an inbox scan (SmsCapture). -->
-        <receiver
-            android:name=".expenses.capture.SmsReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
 
         <!-- Move tracker: records while the screen is off; started only from the Move screen. -->
         <service
@@ -222,30 +210,19 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- Focus: Shorts/Reels blocker. Only sees YouTube + Instagram (see focus_service.xml). -->
-        <service
-            android:name=".focus.FocusService"
-            android:exported="false"
-            android:label="Quiver Focus (Shorts &amp; Reels blocker)"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/focus_service" />
-        </service>
         <!-- Move: activity-recognition start/stop events (move/steps/AutoDetect.kt) -->
         <receiver android:name=".move.steps.TransitionReceiver" android:exported="false" />
-        <service
-            android:name=".focus.FocusGateService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Switches the user's own Shorts/Reels blocker on only while YouTube or Instagram is in the foreground." />
-        </service>
 
+        <!-- Hands share images and replay videos to other apps (WhatsApp, Instagram…) without storage permissions. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
     </application>
 
 </manifest>

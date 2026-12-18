@@ -46,7 +46,7 @@ if you close the app.
 
 14 tools today: notes, tasks, events, expenses, currency, screenshot search, web
 search.
-→ [`ai/`](app/src/main/java/com/kamboji/quiver/ai/README.md) ·
+→ [`ai/`](app/src/main/java/com/quiver/app/ai/README.md) ·
 fine-tuning pipeline in [`training/`](training/README.md)
 
 ---
@@ -60,7 +60,7 @@ one.
 **Solution:** every screenshot is auto-deleted after a delay you choose (7-day
 restorable trash) — but first, **on-device OCR** reads its text and indexes it. The
 picture goes; searching "wifi" still finds the password.
-→ [`screenshots/`](app/src/main/java/com/kamboji/quiver/screenshots/README.md)
+→ [`screenshots/`](app/src/main/java/com/quiver/app/screenshots/README.md)
 
 ### 💱 Currency — *live rates, offline, plus alerts*
 **Problem:** converters fail exactly when you need them — abroad, roaming off,
@@ -68,7 +68,7 @@ staring at a spinner. And watching for a rate to move means checking obsessively
 **Solution:** offline-first rates (fresh when online, last-saved and clearly
 labelled when not), a historical chart, and **rate alerts** that watch in the
 background and notify you on a crossing.
-→ [`currency/`](app/src/main/java/com/kamboji/quiver/currency/README.md)
+→ [`currency/`](app/src/main/java/com/quiver/app/currency/README.md)
 
 ### 📅 Calendar — *reminders you can't ignore*
 **Problem:** a notification you can swipe away on autopilot is a reminder you'll
@@ -77,7 +77,7 @@ miss.
 full-screen **"call"** — it rings on the alarm stream until you answer, then
 **reads the reminder aloud**. Plus one-line natural-language quick-add ("dentist
 next friday 6pm").
-→ [`calendar/`](app/src/main/java/com/kamboji/quiver/calendar/README.md)
+→ [`calendar/`](app/src/main/java/com/quiver/app/calendar/README.md)
 
 ### 📝 Notes — *Markdown that renders while you type*
 **Problem:** notes apps are either too heavy (accounts, sync, ads) or too dumb
@@ -85,7 +85,7 @@ next friday 6pm").
 **Solution:** a local-only editor that styles Markdown **live**, with tappable
 checkboxes, automatic list continuation, colour tags, pinning — and a mic button
 so you can dictate instead of type.
-→ [`notes/`](app/src/main/java/com/kamboji/quiver/notes/README.md)
+→ [`notes/`](app/src/main/java/com/quiver/app/notes/README.md)
 
 ### 💸 Expenses — *tracks itself*
 **Problem:** manual expense tracking never lasts, and every "free" tracker wants
@@ -95,7 +95,7 @@ and turns them into expense entries you just confirm. Only bank sender IDs
 (`AX-HDFCBK`) are ever parsed — a friend's "I paid ₹500" never becomes an expense. Nothing is uploaded; money is
 stored in paise as integers, so the math is never wrong. Month totals, per-category
 bars, day-grouped list.
-→ [`expenses/`](app/src/main/java/com/kamboji/quiver/expenses/README.md)
+→ [`expenses/`](app/src/main/java/com/quiver/app/expenses/README.md)
 
 ### 🏃 Move — *run, walk, ride, hike — privately*
 **Problem:** Strava and Google Fit upload every route you record — your home,
@@ -104,7 +104,7 @@ your routine, when you're out.
 with the numbers to match (~1% in testing), that never uploads anything. Live
 map, pace, splits, climb, steps, GPX export. Maps come from OpenStreetMap
 while you look at them.
-→ [`move/`](app/src/main/java/com/kamboji/quiver/move/README.md)
+→ [`move/`](app/src/main/java/com/quiver/app/move/README.md)
 
 ### 🧘 Focus — *no more accidental Shorts*
 **Problem:** you open YouTube or Instagram for one thing and lose an hour to
@@ -113,7 +113,7 @@ Shorts/Reels; blocker apps that fix this want to watch everything you do.
 (or closes the app). Its accessibility access is limited by Android to **only
 YouTube and Instagram**; it checks which screen is showing, never reads text,
 and keeps nothing but a "blocked today" count.
-→ [`focus/`](app/src/main/java/com/kamboji/quiver/focus/FocusPolicy.kt)
+→ [`focus/`](app/src/main/java/com/quiver/app/focus/FocusPolicy.kt)
 
 ---
 
@@ -126,20 +126,20 @@ and keeps nothing but a "blocked today" count.
 Share any text into Quiver → save as note, add as task, log expense, or hand it to
 Quiver AI. Share a gallery image → it enters the screenshot cleanup flow.
 Long-press the launcher icon for **New note · New task · Add expense · Ask AI**.
-→ [`share/`](app/src/main/java/com/kamboji/quiver/share/README.md)
+→ [`share/`](app/src/main/java/com/quiver/app/share/README.md)
 
 ### 🧩 Home-screen widgets
 Three Glance widgets: **Agenda** (today's tasks, with checkboxes you can tick
 without opening the app), **Quick actions** (note / task / expense / speak — the
 mic one opens the AI panel already listening), and **Month spend**. They refresh
 themselves because the stores notify them on every write.
-→ [`widgets/`](app/src/main/java/com/kamboji/quiver/widgets/README.md)
+→ [`widgets/`](app/src/main/java/com/quiver/app/widgets/README.md)
 
 ### 🤖 The OS assistant (Gemini)
 On Android 16+ (SDK 36), Quiver exposes `createNote`, `createTask` and
 `addExpense` through **AndroidX AppFunctions**, so the system assistant can write
 into Quiver. Same stores, so the item shows up in-app identically.
-→ [`appfunctions/`](app/src/main/java/com/kamboji/quiver/appfunctions/README.md)
+→ [`appfunctions/`](app/src/main/java/com/quiver/app/appfunctions/README.md)
 
 ---
 
@@ -151,7 +151,7 @@ silently dies on the ~530 MB AI model.
 **Solution:** a versioned JSON export you own (Hub → "Your data"), whose import
 **merges by content, never by id**, and reschedules restored reminders. Auto-backup
 rules are scoped to `sharedpref` only, so the quota is never blown.
-→ [`backup/`](app/src/main/java/com/kamboji/quiver/backup/README.md)
+→ [`backup/`](app/src/main/java/com/quiver/app/backup/README.md)
 
 ### 🌐 Localization
 The app can run in **English, Hindi, Bengali, Tamil, Telugu and Marathi**, picked
@@ -171,7 +171,7 @@ screen, a floating dock, and overlays (search / AI / launcher / call) sharing a
 single `QuiverState`. Each mini-app owns an **accent colour** that the theme,
 glow and dock animate to as you move between them. The Hub is a **bento grid** you
 can personalise — pin a tile and it floats to the top and renders large.
-→ [`ui/`](app/src/main/java/com/kamboji/quiver/ui/README.md)
+→ [`ui/`](app/src/main/java/com/quiver/app/ui/README.md)
 
 ---
 
@@ -181,7 +181,7 @@ Each mini-app is a self-contained package (model + store + logic); the shell and
 the `ui/` package render them.
 
 ```
-app/src/main/java/com/kamboji/quiver/
+app/src/main/java/com/quiver/app/
 ├── ui/
 │   ├── shell/        # QuiverActivity + QuiverApp: one surface, one state, the dock
 │   ├── hub/          # bento-grid launcher

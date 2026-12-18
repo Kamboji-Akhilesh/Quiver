@@ -41,25 +41,43 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+        run: ./gradlew testFullDebugUnitTest testPlayDebugUnitTest --no-daemon --stacktrace
 
       - name: Validate training dataset
         run: |
           python3 training/generate_dataset.py
           python3 training/validate_dataset.py
 
-      - name: Build debug APK
+      # PRs have no access to secrets, so they only check that both editions compile.
+      - name: Build debug APKs (PR check)
+        if: github.event_name == 'pull_request'
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      # Merges to main build SIGNED release builds: the full edition as an APK to
+      # sideload, the play edition as an AAB for Google Play.
+      - name: Build signed release (full APK + play AAB)
+        if: github.event_name != 'pull_request'
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.0.${{ github.run_number }}"
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          echo "$RELEASE_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          ./gradlew assembleFullRelease bundlePlayRelease --no-daemon --stacktrace
+          rm -f "$RUNNER_TEMP/release.p12"
 
-      - name: Keep the APK for the release job
+      - name: Keep the release files for the release job
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: quiver-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: quiver-release
+          path: |
+            app/build/outputs/apk/full/release/app-full-release.apk
+            app/build/outputs/bundle/playRelease/app-play-release.aab
           retention-days: 7
 
   release:
@@ -72,15 +90,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: quiver-apk
+          name: quiver-release
 
-      - name: Stage APK
-        run: mv app-debug.apk Quiver.apk
+      - name: Stage release files
+        run: |
+          mv apk/full/release/app-full-release.apk Quiver.apk
+          mv bundle/playRelease/app-play-release.aab Quiver-play.aab
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Quiver build ${{ github.run_number }}
-          files: Quiver.apk
+          files: |
+            Quiver.apk
+            Quiver-play.aab
           generate_release_notes: true
