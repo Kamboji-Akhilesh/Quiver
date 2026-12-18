@@ -190,7 +190,6 @@ class TerrainScene(
             val ys = pts.map { ((it.lat - lat0) * my).toFloat() }
             val span = max(xs.max() - xs.min(), ys.max() - ys.min())
             // A stray GPS fix far away (or a cross-country trip) would make a meaningless scene: use the flat flyover.
-            android.util.Log.i("Terrain", "load: ${pts.size} pts, span=$span m, centre=$lat0,$lon0")
             if (span > 80_000f) return null
             // Hills either side of the route: a third of its size, at least 700 m.
             val side = span + 2 * max(span * 0.4f, 700f)
