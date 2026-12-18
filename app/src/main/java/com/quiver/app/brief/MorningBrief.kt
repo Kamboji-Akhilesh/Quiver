@@ -46,6 +46,9 @@ object MorningBrief {
         val screenYesterdayMs: Long?,
         val blockedYesterday: Int,
         val kmYesterday: Double,
+        /** % of this month's budget used, 0 when there's no budget. */
+        val budgetPct: Int = 0,
+        val overdueTasks: Int = 0,
     )
 
     /** Which lines the brief shows, in order. Pure, so it's unit-tested. */
@@ -55,6 +58,8 @@ object MorningBrief {
         if ((i.screenYesterdayMs ?: 0) >= 60_000) add("screen")
         if (i.blockedYesterday > 0) add("blocked")
         if (i.kmYesterday >= 0.1) add("moved")
+        if (i.budgetPct >= 80) add("budget")
+        if (i.overdueTasks > 0) add("overdue")
     }
 
     fun lines(i: Inputs): List<String> = keys(i).map {
@@ -64,6 +69,8 @@ object MorningBrief {
             "spent" -> tr(R.string.brief_spent_x, ExpenseMath.formatPaise(i.spentYesterdayPaise))
             "screen" -> tr(R.string.brief_screen_x, ScreenTime.hm(i.screenYesterdayMs!!))
             "blocked" -> tr(R.string.brief_blocked_x, trPlural(R.plurals.count_feeds, i.blockedYesterday))
+            "budget" -> tr(R.string.brief_budget_x, i.budgetPct)
+            "overdue" -> tr(R.string.brief_overdue_x, i.overdueTasks)
             else -> tr(R.string.brief_moved_x, "%.1f".format(i.kmYesterday))
         }
     }
@@ -113,7 +120,11 @@ object MorningBrief {
         val from = yesterday.atStartOfDay(zone).toInstant().toEpochMilli()
         val until = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val metres = MoveDatabase.get(context).dao().allFinished().filter { !it.auto && it.startedAt in from until until }.sumOf { it.distanceM }
-        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000)
+        val budget = if (Edition.full) com.quiver.app.expenses.ExpenseExtras.budgetPaise(context) else 0L
+        val monthSpent = if (budget > 0) ExpenseMath.inMonth(ExpenseStore(context).getAll(), java.time.YearMonth.from(today)).sumOf { it.amountPaise } else 0L
+        val overdue = CalendarStore(context).getAll().count { it.isTask && !it.done && !it.repeats && it.startMillis < today.atStartOfDay(zone).toInstant().toEpochMilli() }
+        return Inputs(agenda, spent, screen, if (Edition.full) FocusPrefs(context).blockedOn(yesterday) else 0, metres / 1000,
+            if (budget > 0) (monthSpent * 100 / budget).toInt() else 0, overdue)
     }
 
     internal fun post(context: Context, lines: List<String>) {

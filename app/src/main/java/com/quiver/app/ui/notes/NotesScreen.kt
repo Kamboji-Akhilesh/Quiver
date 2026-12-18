@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
@@ -455,6 +456,14 @@ private fun NoteEditor(vm: NotesViewModel, id: Long?, onClose: () -> Unit) {
                     FmtButton(icon = Icons.Filled.FormatListNumbered, fg = fg) { bodyValue = linePrefix(bodyValue, "1. ") }
                     FmtButton(icon = Icons.Filled.StrikethroughS, fg = fg) { bodyValue = wrap(bodyValue, "~~") }
                     FmtButton(icon = Icons.Filled.Code, fg = fg) { bodyValue = wrap(bodyValue, "`") }
+                    FmtButton(icon = Icons.Filled.Event, fg = fg) {
+                        val line = com.quiver.app.calendar.QuickTask.lineAt(bodyValue.text, bodyValue.selection.start)
+                        val msg = if (line.isBlank()) "Put the cursor on a line first" else {
+                            val at = com.quiver.app.calendar.QuickTask.add(context, line)
+                            "Added to Calendar · " + java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a").format(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()))
+                        }
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                     FmtButton(icon = Icons.Filled.FormatQuote, fg = fg) { bodyValue = linePrefix(bodyValue, "> ") }
                 }
             }

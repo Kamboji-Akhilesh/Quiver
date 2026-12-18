@@ -19,4 +19,9 @@ class MorningBriefTest {
     @Test fun tinyValuesAreLeftOut() =
         assertEquals(listOf("today"), lines(MorningBrief.Inputs(listOf("Pay rent"), 0, 30_000, 0, 0.05)))
 
+    @Test fun budgetAndOverdueShowWhenRelevant() =
+        assertEquals(listOf("today", "budget", "overdue"), lines(MorningBrief.Inputs(listOf("Gym"), 0, null, 0, 0.0, budgetPct = 85, overdueTasks = 2)))
+
+    @Test fun budgetUnder80IsLeftOut() =
+        assertEquals(listOf("today"), lines(MorningBrief.Inputs(listOf("Gym"), 0, null, 0, 0.0, budgetPct = 79)))
 }

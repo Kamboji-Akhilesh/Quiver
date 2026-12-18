@@ -148,21 +148,7 @@ class ShareActivity : ComponentActivity() {
 
     private fun saveTask(text: String) {
         val line = SharedText.oneLine(text, 120)
-        val q = QuickAddParser.parse(line)
-        // No "when" in the text → tomorrow morning, so the reminder can still fire.
-        val start = WhenResolver.resolve(
-            q?.dateText ?: if (q?.timeText == null) "tomorrow" else null,
-            q?.timeText,
-        )
-        val store = CalendarStore(this)
-        val entry = CalendarEntry(
-            id = store.nextId(), type = EntryType.TASK, title = q?.title ?: line,
-            startMillis = start, endMillis = null, allDay = false, done = false,
-            alertStyle = AlertStyle.NOTIFICATION, alertLead = AlertLead.AT_TIME,
-            createdAtMillis = System.currentTimeMillis(),
-        )
-        store.put(entry)
-        AlertScheduler.reschedule(this, entry)
+        val start = com.quiver.app.calendar.QuickTask.add(this, line)
         val label = WHEN_FMT.format(Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()))
         openShell(AppKey.Calendar, toast = tr(R.string.share_task_added_x, label))
     }
