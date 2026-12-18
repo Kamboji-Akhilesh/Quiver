@@ -3,6 +3,7 @@
      permissions Google Play restricts, merged over src/main/AndroidManifest.xml. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <!-- Bank-SMS expense capture (on-device only; non-bank senders are never parsed). -->
     <uses-permission android:name="android.permission.READ_SMS"/>
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>

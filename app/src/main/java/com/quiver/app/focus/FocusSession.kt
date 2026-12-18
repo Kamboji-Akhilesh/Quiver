@@ -22,7 +22,7 @@ object FocusSession {
             if (e.type != EntryType.EVENT || e.allDay || e.done || e.endMillis == null || !TITLE.containsMatchIn(e.title)) return@any false
             if (!e.occursOn(today)) return@any false
             // Today's copy of the (possibly repeating) event: its time of day on today's date.
-            val shift = today.toEpochDay() - LocalDate.ofInstant(Instant.ofEpochMilli(e.startMillis), zone).toEpochDay()
+            val shift = today.toEpochDay() - Instant.ofEpochMilli(e.startMillis).atZone(zone).toLocalDate().toEpochDay()
             val start = Instant.ofEpochMilli(e.startMillis).atZone(zone).plusDays(shift).toInstant().toEpochMilli()
             now in start until start + (e.endMillis - e.startMillis)
         }

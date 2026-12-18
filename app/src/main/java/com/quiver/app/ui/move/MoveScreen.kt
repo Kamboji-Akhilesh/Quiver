@@ -1197,6 +1197,9 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                         QvToggle(labels, { labels = !labels }, ac)
                     }
                 }
+                Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 156.dp).glass(colors, RoundedCornerShape(18.dp)).padding(6.dp)) {
+                    Pill("${replay.speed.toInt()}×", false, ac, { replay.speed = if (replay.speed >= 4f) 1f else replay.speed * 2 })
+                }
                 if (scene != null) Row(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 148.dp)
                         .glass(colors, RoundedCornerShape(18.dp)).padding(6.dp),
@@ -1212,7 +1215,6 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                 ) {
                     ReplayButton(replay)
                     Pill(tr(R.string.move_save_video), false, ac, { replay.playing = false; replay.progress = null; recording = true })
-                    Pill("${replay.speed.toInt()}×", false, ac, { replay.speed = if (replay.speed >= 4f) 1f else replay.speed * 2 })
                     Spacer(Modifier.weight(1f))
                     PaceLegend()
                 }

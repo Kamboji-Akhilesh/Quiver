@@ -229,7 +229,7 @@ private fun HomeScreen(state: QuiverState) {
                     Text("Smart timers", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
                     Text("Receipts and tickets are kept 2 days; codes and passwords, and images without text, go in 5 minutes.", fontSize = 12.sp, color = colors.dim, lineHeight = 16.sp)
                 }
-                androidx.compose.material3.Switch(smart, { smart = it; SettingsManager.setSmartTimers(context, it) })
+                com.quiver.app.ui.components.QvToggle(smart, { smart = !smart; SettingsManager.setSmartTimers(context, smart) }, ac)
             }
             Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {

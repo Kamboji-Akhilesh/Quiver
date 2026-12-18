@@ -163,7 +163,8 @@ fun FocusScreen(state: QuiverState) {
                         Text("Silence social apps", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
                         Text("Any calendar event titled \"Focus\" or \"Deep work\" blocks Shorts and Reels completely and holds back Instagram, YouTube, X and other social notifications until it ends. Needs notification access (Expenses).", fontSize = 12.sp, color = colors.dim, lineHeight = 16.sp)
                     }
-                    androidx.compose.material3.Switch(silence, { silence = it; prefs.silenceInSession = it })
+                    com.quiver.app.ui.components.QvToggle(silence, { silence = !silence; prefs.silenceInSession = silence }, ac)
+                    
                 }
 
                 Spacer(Modifier.height(16.dp))
