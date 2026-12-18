@@ -1109,6 +1109,8 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
     // 3D terrain for the replay; null while loading or when the elevation tiles aren't available (flat flyover then).
     val scene by produceState<TerrainScene?>(null, track) { value = runCatching { TerrainScene.load(context, track) }.onFailure { android.util.Log.w("Terrain", "3D scene failed", it) }.getOrNull() }
     var rendering by remember { mutableStateOf<Float?>(null) }
+    // 2D (the map) by default; the 3D terrain is built in the background so it's ready when asked for.
+    var threeD by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = { if (!recording) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         // Shares the map as it looks now, with the buttons hidden for the moment of the picture.
@@ -1133,7 +1135,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
             val title = MoveSummary.title(move.moveType, move.startedAt)
             val name = "Quiver ${title} ${java.time.LocalDate.now()}"
             // Give the elevation tiles a few seconds if they're still arriving.
-            val terrain = scene ?: withTimeoutOrNull(8_000) { snapshotFlow { scene }.filterNotNull().first() }
+            val terrain = if (!threeD) null else scene ?: withTimeoutOrNull(8_000) { snapshotFlow { scene }.filterNotNull().first() }
             val uri = if (terrain != null) {
                 // Drawn frame by frame, not played: no waiting through the replay first.
                 replay.playing = false
@@ -1142,6 +1144,7 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                 TerrainVideo.render(
                     context, terrain, colors.dark, ac.a.toArgb(), name, replay.durationNs / 1e9f,
                     { f -> replay.label(replay.indexAt(f)) },
+                    { t -> replay.distFracAt(t) },
                 ) { rendering = it }.also { rendering = null }
             } else {
                 replay.restart()
@@ -1161,8 +1164,8 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
             ).show()
         }
         Box(Modifier.fillMaxSize().background(colors.bg)) {
-            MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = if (scene != null) null else replay.at, labels = labels)
-            val terrain = scene
+            MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = if (threeD && scene != null) null else replay.at, labels = labels)
+            val terrain = scene.takeIf { threeD }
             if (terrain != null && replay.progress != null) TerrainReplayView(terrain, replay, colors.dark, ac.a, Modifier.fillMaxSize())
             // The 3D view draws its own distance/time chip (it's part of the saved video too).
             ReplayOverlay(replay, top = if (recording) 16.dp else 76.dp, showLabel = terrain == null)
@@ -1190,6 +1193,14 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
                         Text(tr(R.string.move_place_names), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.text)
                         QvToggle(labels, { labels = !labels }, ac)
                     }
+                }
+                if (scene != null) Row(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 100.dp)
+                        .glass(colors, RoundedCornerShape(18.dp)).padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Pill("2D", !threeD, ac, { threeD = false })
+                    Pill("3D", threeD, ac, { threeD = true })
                 }
                 Row(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp)

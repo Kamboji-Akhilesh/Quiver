@@ -5,6 +5,7 @@ import com.quiver.app.ui.locale.displayName
 import com.quiver.app.ui.locale.tr
 import com.quiver.app.ui.locale.trPlural
 import android.Manifest
+import com.quiver.app.move.steps.Steps
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -128,6 +129,8 @@ class MoveService : Service(), SensorEventListener {
     private var resumedNext = false
     private var stepBase: Float? = null
     private var steps = 0
+    /** Chip total when the recording began: the live listener can miss its first reading, the chip total can't. */
+    private var chipAtStart: Long? = null
     private var pressureAltM: Double? = null
     private var accuracyM: Float? = null
     /** Live distance shown so far; the provisional head can shrink when a step is confirmed, the display never does. */
@@ -177,6 +180,10 @@ class MoveService : Service(), SensorEventListener {
         if (move != null) return
         ensureChannel()
         prSaid.clear()
+        steps = 0
+        stepBase = null
+        chipAtStart = null
+        if (type.countsSteps) Thread { runBlocking { Steps.sample(this@MoveService); chipAtStart = Steps.lastTotal(this@MoveService) } }.start()
         bpm = null
         MovePrefs(this).heartRateAddress?.let { addr ->
             heart = HeartRate(this, addr) { b -> bpm = b; bpmAt = SystemClock.elapsedRealtime() }.also { it.connect() }
@@ -346,12 +353,19 @@ class MoveService : Service(), SensorEventListener {
         sensors.unregisterListener(this)
         val pending = buffer.toList()
         buffer.clear()
-        val finishedSteps = steps
+        var finishedSteps = steps
         val weight = MovePrefs(this).weightKg
         move = null
         filter = null
         runBlocking(Dispatchers.IO) {
             if (pending.isNotEmpty()) dao.insertPoints(pending)
+            if (keep && m.moveType.countsSteps) {
+                // Same chip as the day's total, read fresh: never lower than what the live listener saw.
+                Steps.sample(this@MoveService)
+                val end = Steps.lastTotal(this@MoveService)
+                val start = chipAtStart
+                if (end != null && start != null && end >= start) finishedSteps = maxOf(finishedSteps, (end - start).toInt())
+            }
             if (keep) {
                 dao.update(
                     MoveSummary.finish(m, dao.points(m.id), System.currentTimeMillis(), finishedSteps, weight)

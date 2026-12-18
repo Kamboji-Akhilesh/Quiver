@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.quiver.app.move.Fix
+import com.quiver.app.move.PaceColours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -132,6 +133,8 @@ class TerrainScene(
     val rd: FloatArray,
     /** Climbed so far at each route point (metres, 3 m hysteresis like the stats). */
     val gain: FloatArray,
+    /** Pace along the route, 0 slow … 1 fast (the same colours as the map's trail). */
+    val rl: FloatArray,
     private val texSize: Int,
     private val shade: FloatArray,
     private val tint: FloatArray,
@@ -181,7 +184,10 @@ class TerrainScene(
         suspend fun load(ctx: Context, track: List<Fix>): TerrainScene? {
             if (track.size < 2) return null
             val stride = max(1, track.size / 1200)
-            val pts = track.filterIndexed { i, _ -> i % stride == 0 || i == track.lastIndex }
+            val idx = track.indices.filter { it % stride == 0 || it == track.lastIndex }
+            val pts = idx.map { track[it] }
+            val levels = PaceColours.levels(track)
+            val rl = FloatArray(pts.size) { levels.getOrElse(min(idx[it], levels.size - 1)) { 0.5 }.toFloat() }
             val lat0 = (pts.minOf { it.lat } + pts.maxOf { it.lat }) / 2
             val lon0 = (pts.minOf { it.lon } + pts.maxOf { it.lon }) / 2
             val mx = 111_320.0 * cos(Math.toRadians(lat0))
@@ -196,10 +202,10 @@ class TerrainScene(
             val halfLat = side / 2 / my * 1.03
             val halfLon = side / 2 / mx * 1.03
             val dem = Dem.load(ctx, lat0 - halfLat, lat0 + halfLat, lon0 - halfLon, lon0 + halfLon) ?: run { android.util.Log.w("Terrain", "elevation tiles unavailable"); return null }
-            return withContext(Dispatchers.Default) { build(dem, side, lat0, lon0, mx, my, pts, xs, ys) }
+            return withContext(Dispatchers.Default) { build(dem, side, lat0, lon0, mx, my, pts, xs, ys, rl) }
         }
 
-        private fun build(dem: Dem, side: Float, lat0: Double, lon0: Double, mx: Double, my: Double, pts: List<Fix>, xs: List<Float>, ys: List<Float>): TerrainScene {
+        private fun build(dem: Dem, side: Float, lat0: Double, lon0: Double, mx: Double, my: Double, pts: List<Fix>, xs: List<Float>, ys: List<Float>, rl: FloatArray): TerrainScene {
             fun elev(x: Float, y: Float) = dem.at(lat0 + y / my, lon0 + x / mx)
             val half = side / 2
             val cell = side / N
@@ -234,7 +240,7 @@ class TerrainScene(
                 gain[i] = gain[i - 1]
                 if (rz[i] < base) base = rz[i] else if (rz[i] - base >= 3f) { gain[i] += rz[i] - base; base = rz[i] }
             }
-            return TerrainScene(N, side, vz, xs.toFloatArray(), ys.toFloatArray(), rz, rd, gain, TEX, shade, tint)
+            return TerrainScene(N, side, vz, xs.toFloatArray(), ys.toFloatArray(), rz, rd, gain, rl, TEX, shade, tint)
         }
     }
 }

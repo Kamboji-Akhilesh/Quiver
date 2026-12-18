@@ -48,6 +48,34 @@ class ReplayState(val track: List<Fix>, val prs: List<BestEfforts.Pr>) {
     }
     private val total = dist.last()
 
+    /** Cumulative moving time (s): a long stop counts as 2 s so a coffee break doesn't freeze the replay. */
+    private val mt = DoubleArray(track.size).also { m ->
+        for (i in 1 until track.size) {
+            val dt = (track[i].t - track[i - 1].t) / 1000.0
+            m[i] = m[i - 1] + (if (dt > 10) 2.0 else dt.coerceAtLeast(0.0))
+        }
+    }
+
+    private fun interp(from: DoubleArray, to: DoubleArray, x: Double): Double {
+        val hi = from.indexOfFirst { it >= x }.let { if (it < 0) from.lastIndex else it }
+        if (hi == 0) return to[0]
+        val span = from[hi] - from[hi - 1]
+        return to[hi - 1] + if (span > 0) (to[hi] - to[hi - 1]) * (x - from[hi - 1]) / span else 0.0
+    }
+
+    /** Fraction of the distance reached after a fraction of the moving time: slow stretches take longer, fast ones go by quickly. */
+    fun distFracAt(timeFrac: Float): Float = if (total > 0 && mt.last() > 0) (interp(mt, dist, timeFrac * mt.last()) / total).toFloat() else timeFrac
+
+    fun timeFracAt(distFrac: Float): Float = if (total > 0 && mt.last() > 0) (interp(dist, mt, distFrac * total) / mt.last()).toFloat() else distFrac
+
+    /** km/h at fractional fix index [f], over ±3 fixes so it doesn't jitter. */
+    fun speedKmh(f: Float): Double {
+        val i = f.toInt().coerceIn(0, track.lastIndex)
+        val a = maxOf(0, i - 3)
+        val b = minOf(track.lastIndex, i + 3)
+        return if (mt[b] > mt[a]) (dist[b] - dist[a]) / (mt[b] - mt[a]) * 3.6 else 0.0
+    }
+
     /** 8 s for a short walk, +2 s a km, at most 20 s. */
     val durationNs = ((8_000 + total / 1000 * 2_000).coerceAtMost(20_000.0) * 1_000_000).toLong()
 
@@ -82,7 +110,7 @@ class ReplayState(val track: List<Fix>, val prs: List<BestEfforts.Pr>) {
         val j = minOf(i + 1, track.lastIndex)
         val frac = f - i
         val t = track[i].t + ((track[j].t - track[i].t) * frac).toLong()
-        return "${MoveFormat.km(dist[i] + (dist[j] - dist[i]) * frac)} · ${MoveFormat.duration(t - track.first().t)}"
+        return "${MoveFormat.km(dist[i] + (dist[j] - dist[i]) * frac)} · ${MoveFormat.duration(t - track.first().t)} · ${"%.1f".format(speedKmh(f))} km/h"
     }
 }
 
@@ -94,9 +122,12 @@ fun rememberReplay(track: List<Fix>, prs: List<BestEfforts.Pr>): ReplayState {
         if (!state.playing) return@LaunchedEffect
         var last = withFrameNanos { it }
         var lastIdx = state.indexAt(state.progress ?: 0f).toInt()
+        // The clock runs in time, the head follows the route by distance: replaying at pace.
+        var clock = state.timeFracAt(state.progress ?: 0f)
         while (true) {
             val now = withFrameNanos { it }
-            val p = ((state.progress ?: 0f) + (now - last).toFloat() / state.durationNs).coerceAtMost(1f)
+            clock = (clock + (now - last).toFloat() / state.durationNs).coerceAtMost(1f)
+            val p = state.distFracAt(clock)
             last = now
             state.progress = p
             val idx = state.indexAt(p).toInt()
@@ -107,7 +138,7 @@ fun rememberReplay(track: List<Fix>, prs: List<BestEfforts.Pr>): ReplayState {
                 }
                 lastIdx = idx
             }
-            if (p >= 1f) break
+            if (clock >= 1f) break
         }
         state.ended = true
         delay(2_500)

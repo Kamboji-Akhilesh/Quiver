@@ -44,6 +44,8 @@ object TerrainVideo {
         name: String,
         seconds: Float,
         label: (Float) -> String,
+        /** Time fraction (0..1) → fraction of the route, so the video moves at the pace of the activity. */
+        pace: (Float) -> Float,
         onProgress: (Float) -> Unit,
     ): Uri? {
         val resolver = context.contentResolver
@@ -84,7 +86,7 @@ object TerrainVideo {
                         val total = moving + FPS * 3 / 2
                         for (k in 0 until total) {
                             ensureActive()
-                            renderer.render((k.toFloat() / moving).coerceAtMost(1f), frame)
+                            renderer.render(pace((k.toFloat() / moving).coerceAtMost(1f)), frame)
                             gl.draw(frame, k * 1_000_000_000L / FPS)
                             onProgress(k.toFloat() / total)
                         }

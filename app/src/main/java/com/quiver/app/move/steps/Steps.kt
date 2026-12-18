@@ -97,6 +97,10 @@ object Steps {
         }
     }
 
+    /** The chip total at the last [sample], for measuring what happened between two samples (an activity). */
+    fun lastTotal(context: Context): Long? =
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).takeIf { it.contains("at") }?.getLong("total", 0)
+
     fun goal(context: Context): Int = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt("goal", 8_000)
 
     fun setGoal(context: Context, steps: Int) =

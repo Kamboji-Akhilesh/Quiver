@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import com.quiver.app.move.PaceColours
 import java.util.Arrays
 import kotlin.math.max
 import kotlin.math.min
@@ -58,6 +59,9 @@ class TerrainRenderer(
     private val texs = FloatArray(s.n * s.n * 12)
     private val colors = IntArray(s.n * s.n * 6)
     private val corners = IntArray(6)
+
+    private val segs = FloatArray(s.rx.size * 4)
+    private val segCol = IntArray(s.rx.size)
 
     private var fx = 0f
     private var fy = 1f
@@ -181,6 +185,9 @@ class TerrainRenderer(
         val done = Path()
         var prevOk = false
         var drewHead = false
+        var ns = 0
+        var lx = 0f
+        var ly = 0f
         val pt = FloatArray(2)
         fun project(x: Float, y: Float, z: Float): Boolean {
             val ex = x - cx; val ey = y - cy; val ez = z * EXAGGERATION + 4f - cz
@@ -199,7 +206,13 @@ class TerrainRenderer(
             }
             val ok = project(s.rx[i], s.ry[i], s.rz[i])
             val path = if (isDone) done else ahead
-            if (ok) { if (prevOk) path.lineTo(pt[0], pt[1]) else path.moveTo(pt[0], pt[1]) }
+            if (ok) {
+                if (prevOk) {
+                    path.lineTo(pt[0], pt[1])
+                    if (isDone) { segs[ns * 4] = lx; segs[ns * 4 + 1] = ly; segs[ns * 4 + 2] = pt[0]; segs[ns * 4 + 3] = pt[1]; segCol[ns++] = PaceColours.colour(s.rl[i].toDouble()) }
+                } else path.moveTo(pt[0], pt[1])
+                lx = pt[0]; ly = pt[1]
+            }
             prevOk = ok
         }
         line.strokeWidth = width
@@ -208,9 +221,12 @@ class TerrainRenderer(
         line.strokeWidth = width * 3.2f
         line.color = (accent and 0xFFFFFF) or 0x55000000
         c.drawPath(done, line)
+        // The trail where you've been, in pace colours: yellow slow, red fast.
         line.strokeWidth = width * 1.5f
-        line.color = accent or 0xFF000000.toInt()
-        c.drawPath(done, line)
+        for (k in 0 until ns) {
+            line.color = segCol[k]
+            c.drawLine(segs[k * 4], segs[k * 4 + 1], segs[k * 4 + 2], segs[k * 4 + 3], line)
+        }
         if (project(head[0], head[1], head[2])) {
             fill.color = accent or 0xFF000000.toInt()
             c.drawCircle(pt[0], pt[1], width * 3.4f, fill)
