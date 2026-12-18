@@ -16,6 +16,7 @@ class CancelReceiver : BroadcastReceiver() {
 
         Log.d("SS_APP", "CancelReceiver: cancel requested for workId=$workIdString, notificationId=$notificationId")
 
+        intent.getStringExtra("uri")?.let { com.quiver.app.screenshots.notification.ScreenshotNotification.markUserChoice(context, android.net.Uri.parse(it)) }
         if (workIdString != null) {
             // Cancel the specific work by ID
             val workId = UUID.fromString(workIdString)

@@ -92,6 +92,7 @@ class EditDelayActivity : ComponentActivity() {
     }
 
     private fun rescheduleDelete(oldWorkId: UUID, notificationId: Int, uri: Uri, newDelay: DeleteDelay) {
+        ScreenshotNotification.markUserChoice(this, uri)
         // Cancel the old scheduled work
         WorkManager.getInstance(this).cancelWorkById(oldWorkId)
         Log.d("SS_APP", "EditDelayActivity: cancelled old work $oldWorkId")

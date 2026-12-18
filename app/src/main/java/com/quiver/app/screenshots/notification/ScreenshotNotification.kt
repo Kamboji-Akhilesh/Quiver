@@ -21,6 +21,12 @@ import java.util.UUID
 
 object ScreenshotNotification {
 
+    private fun marks(c: Context) = c.getSharedPreferences("ss_user_choice", Context.MODE_PRIVATE)
+
+    /** The user cancelled or picked their own time for [uri]: smart timers must never touch it again. */
+    fun markUserChoice(c: Context, uri: Uri) { marks(c).edit().putBoolean(uri.toString(), true).apply() }
+    private fun hasUserChoice(c: Context, uri: Uri) = marks(c).getBoolean(uri.toString(), false)
+
     fun handleScreenshot(context: Context, uri: Uri) {
         val delay = SettingsManager.getDelay(context)
 
@@ -36,7 +42,7 @@ object ScreenshotNotification {
 
         // Once the text is read, a receipt/ticket gets longer and a code or text-less image shorter.
         OcrIndexer.onScreenshot(context, uri) { text ->
-            if (!SettingsManager.smartTimers(context)) return@onScreenshot
+            if (!SettingsManager.smartTimers(context) || hasUserChoice(context, uri)) return@onScreenshot
             val smart = SmartTimer.pick(text, delay)
             if (smart == delay) return@onScreenshot
             // The user already cancelled it or picked their own time: leave that alone.
@@ -44,6 +50,8 @@ object ScreenshotNotification {
             if (wm.getWorkInfoById(workId).get()?.state != androidx.work.WorkInfo.State.ENQUEUED) return@onScreenshot
             wm.cancelWorkById(workId)
             val newId = DeleteWorker.schedule(context, uri, smart, notificationId)
+            // A Cancel/Edit that landed during the swap wins: undo ours (closes the check-then-act gap).
+            if (hasUserChoice(context, uri)) { wm.cancelWorkById(newId); return@onScreenshot }
             showNotification(context, uri, newId, smart, notificationId)
         }
 
