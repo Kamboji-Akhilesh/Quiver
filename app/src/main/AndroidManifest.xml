@@ -28,7 +28,6 @@
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Calendar exact-time alerts. -->
@@ -191,17 +190,10 @@
         </receiver>
 
         <!-- Services -->
-        <!-- WorkManager's foreground service needs an explicit type on API 34+
-             for the model-download worker's progress notification. -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
         <!-- Runs Quiver AI agent tasks so they finish even if the app is closed. -->
         <service
             android:name=".ai.agent.AiAgentService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:exported="false" />
 
         <!-- Move tracker: records while the screen is off; started only from the Move screen. -->
         <service

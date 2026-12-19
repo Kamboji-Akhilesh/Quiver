@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
  * [AgentBus] (for the in-app UI) and to an ongoing notification (for when the app
  * is gone); the final result replaces it with a dismissible notification.
  */
+@android.annotation.SuppressLint("ForegroundServiceType") // type is declared in the full edition only; Play never calls startForeground
 class AiAgentService : Service() {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
