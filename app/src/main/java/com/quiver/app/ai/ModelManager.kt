@@ -8,7 +8,9 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.google.mlkit.genai.common.FeatureStatus
 import com.quiver.app.ai.engine.EngineHolder
+import com.quiver.app.ai.engine.GeminiNano
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -44,16 +46,34 @@ class ModelManager(private val context: Context) {
     fun installedFile(): File? =
         File(dir, AiModel.FILE_NAME).takeIf { it.isFile && it.length() > 1_000_000L }
 
-    fun isReady(): Boolean = installedFile() != null
+    /** Status of the phone's own Gemini Nano; see [GeminiNano.status]. Checked off the main thread. */
+    val nanoStatus = MutableStateFlow(FeatureStatus.UNAVAILABLE)
+
+    suspend fun refreshNano() { nanoStatus.value = GeminiNano.status() }
+
+    /** Fetches Nano through AICore when the phone supports it but hasn't got it yet. */
+    suspend fun enableNano() { nanoStatus.value = GeminiNano.download() }
+
+    private fun nanoReady() = nanoStatus.value == FeatureStatus.AVAILABLE
+
+    fun isReady(): Boolean = nanoReady() || installedFile() != null
+
+    /** What the agent should run: the phone's Nano when it has it, else our downloaded Gemma, else null. */
+    suspend fun enginePath(): String? {
+        refreshNano()
+        return if (nanoReady()) GeminiNano.PATH else installedFile()?.absolutePath
+    }
 
     /** Model lifecycle as UI state, driven by WorkManager plus what's on disk. */
     val state: Flow<ModelState> =
         combine(
             WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME),
             refresh,
-        ) { infos, _ -> stateOf(infos.firstOrNull()) }
+            nanoStatus,
+        ) { infos, _, _ -> stateOf(infos.firstOrNull()) }
 
     private fun stateOf(info: WorkInfo?): ModelState = when {
+        nanoReady() -> ModelState.Ready("Gemini Nano")
         isReady() -> ModelState.Ready(AiModel.DISPLAY_NAME)
         info == null -> ModelState.None
         info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED ->

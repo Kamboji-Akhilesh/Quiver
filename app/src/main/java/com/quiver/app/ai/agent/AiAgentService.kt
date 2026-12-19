@@ -36,17 +36,15 @@ class AiAgentService : Service() {
 
         if (text.isEmpty()) { finishUp(); return START_NOT_STICKY }
 
-        val modelPath = ModelManager(this).installedFile()?.absolutePath
-        if (modelPath == null) {
-            AgentBus.error(tr(R.string.agentsvc_set_up_an_ai_model))
-            notify(tr(R.string.agentsvc_quiver_ai), tr(R.string.agentsvc_no_ai_model_installed_yet), ongoing = false)
-            finishUp()
-            return START_NOT_STICKY
-        }
-
         AgentBus.start(text)
         scope.launch {
             try {
+                val modelPath = ModelManager(applicationContext).enginePath()
+                if (modelPath == null) {
+                    AgentBus.error(tr(R.string.agentsvc_set_up_an_ai_model))
+                    notify(tr(R.string.agentsvc_quiver_ai), tr(R.string.agentsvc_no_ai_model_installed_yet), ongoing = false)
+                    return@launch
+                }
                 val result = QuiverAgent(applicationContext, modelPath).run(
                     text,
                     progress = { status ->

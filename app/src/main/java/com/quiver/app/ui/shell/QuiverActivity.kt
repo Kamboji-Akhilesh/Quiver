@@ -94,6 +94,8 @@ class QuiverActivity : ComponentActivity() {
      * backgrounded. Ask once to be exempted so reminder calls fire on time.
      */
     private fun ensureBackgroundAllowed() {
+        // Play edition: alerts use setAlarmClock (like the Clock app), which doesn't need the exemption.
+        if (!com.quiver.app.Edition.full) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (pm.isIgnoringBatteryOptimizations(packageName)) return
         val prefs = getSharedPreferences("quiver_prefs", Context.MODE_PRIVATE)

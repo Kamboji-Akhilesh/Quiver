@@ -5,6 +5,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <!-- Bank-SMS expense capture (on-device only; non-bank senders are never parsed). -->
+    <!-- Play rejects this permission, so only the sideloaded edition asks for it. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.READ_SMS"/>
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>

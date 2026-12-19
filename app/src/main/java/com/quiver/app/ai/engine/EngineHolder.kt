@@ -15,7 +15,8 @@ import kotlinx.coroutines.sync.withLock
  * requests, so only the first message after a quiet period pays the model-load
  * cost. The engine is freed after [IDLE_MS] without use.
  *
- * [MediaPipeEngine] is the only backend: the llama.cpp/GGUF path (and its GBNF
+ * [GeminiNanoEngine] (the phone's own Gemini Nano) is used when the phone has it, else
+ * [MediaPipeEngine]. [MediaPipeEngine] was the only backend: the llama.cpp/GGUF path (and its GBNF
  * grammar) was removed once the `.task` model shipped — see git history if it
  * ever needs to come back.
  *
@@ -41,7 +42,8 @@ object EngineHolder {
         evictJob?.cancel()
         if (enginePath != modelPath) {
             engine?.close()
-            engine = MediaPipeEngine(context.applicationContext, modelPath)
+            engine = if (modelPath == GeminiNano.PATH) GeminiNanoEngine()
+            else MediaPipeEngine(context.applicationContext, modelPath)
             enginePath = modelPath
         }
         try {

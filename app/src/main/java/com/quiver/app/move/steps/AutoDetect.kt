@@ -1,5 +1,6 @@
 package com.quiver.app.move.steps
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -42,6 +43,7 @@ object AutoDetect {
     }
 
     /** Asks Play services for start/stop events. Lost on reboot and app update, so boot re-registers. */
+    @SuppressLint("MissingPermission") // guarded by Steps.hasPermission just below
     fun register(context: Context) {
         if (!Steps.hasPermission(context)) return
         val transitions = TYPES.keys.flatMap { type ->

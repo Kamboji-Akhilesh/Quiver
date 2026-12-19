@@ -20,9 +20,10 @@ Everything is isolated in `QuiverAppFunctions.kt`.
 Annotated `@AppFunction(isDescribedByKDoc = true)`, `suspend`, first parameter
 `AppFunctionContext`:
 
-- `createNote(title, body)`
-- `addExpense(amount, category, note, date)`
-- `createTask(title, date, time)`
+- `createNote(title, content)`, `createTask(title, date, time)`
+- `listUpcoming(days)`, `searchNotes(query)`, `convertCurrency(amount, from, to)`, `moveSummary(days)` (read-only, return plain text)
+- Full edition only (`src/full/.../FullAppFunctions.kt`): `addExpense`, `listExpenses(month)`, `searchScreenshots(query)`, `focusToday()`. Play never advertises them.
+- `appendToNote`, `createEvent`, `addRateAlert` are in both editions. Starting a Move recording is deliberately not exposed (needs GPS and a foreground service).
 
 Returns are `@AppFunctionSerializable` data classes with inline-KDoc properties.
 The class is no-arg so the runtime can instantiate it without DI.

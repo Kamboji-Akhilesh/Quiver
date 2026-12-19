@@ -35,7 +35,6 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- Keep reminder alarms firing on aggressive (OEM) battery managers. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
 
     <queries>
         <!-- Health Connect as an app (Android 13 and older). -->

@@ -22,6 +22,8 @@ object AlertDiagnostics {
         } else true
 
     fun batteryUnrestricted(context: Context): Boolean {
+        // Play edition doesn't hold the exemption permission; alerts use setAlarmClock instead.
+        if (!com.quiver.app.Edition.full) return true
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
