@@ -20,9 +20,9 @@ Everything is isolated in `QuiverAppFunctions.kt`.
 Annotated `@AppFunction(isDescribedByKDoc = true)`, `suspend`, first parameter
 `AppFunctionContext`:
 
-- `createNote(title, body)`
-- `addExpense(amount, category, note, date)`
-- `createTask(title, date, time)`
+- `createNote(title, content)`, `createTask(title, date, time)`
+- `listUpcoming(days)`, `searchNotes(query)`, `convertCurrency(amount, from, to)`, `moveSummary(days)` (read-only, return plain text)
+- `addExpense(...)` lives in `src/full/.../FullAppFunctions.kt`, so the Play edition never advertises it.
 
 Returns are `@AppFunctionSerializable` data classes with inline-KDoc properties.
 The class is no-arg so the runtime can instantiate it without DI.
