@@ -121,7 +121,8 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
                     else -> Page(
                         icon = Icons.Filled.AutoAwesome,
                         title = stringResource(R.string.onboarding_p3_title),
-                        body = stringResource(R.string.onboarding_p3_body, AiModel.DISPLAY_NAME, AiModel.SIZE_LABEL),
+                        body = if (AiModel.canDownload) stringResource(R.string.onboarding_p3_body, AiModel.DISPLAY_NAME, AiModel.SIZE_LABEL)
+                        else stringResource(R.string.onboarding_p3_body_nano),
                     )
                 }
             }
@@ -149,9 +150,11 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
                     }
                     GhostButton(stringResource(R.string.onboarding_not_now)) { page = 2 }
                 }
-                else -> {
+                else -> if (AiModel.canDownload) {
                     PrimaryButton(stringResource(R.string.onboarding_install_ai)) { onFinish(true) }
                     GhostButton(stringResource(R.string.onboarding_maybe_later)) { onFinish(false) }
+                } else {
+                    PrimaryButton(stringResource(R.string.onboarding_get_started)) { onFinish(false) }
                 }
             }
         }

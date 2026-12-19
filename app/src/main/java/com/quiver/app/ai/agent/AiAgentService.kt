@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import com.quiver.app.Edition
 import com.quiver.app.R
 import com.quiver.app.ai.ModelManager
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
  * [AgentBus] (for the in-app UI) and to an ongoing notification (for when the app
  * is gone); the final result replaces it with a dismissible notification.
  */
+@android.annotation.SuppressLint("ForegroundServiceType") // type is declared in the full edition only; Play never calls startForeground
 class AiAgentService : Service() {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -32,7 +34,8 @@ class AiAgentService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val text = intent?.getStringExtra(EXTRA_TEXT)?.trim().orEmpty()
         ensureChannel()
-        startForeground(NOTIF_ID, buildNotification(tr(R.string.agentsvc_quiver_ai), tr(R.string.agentsvc_working_on_your_request), ongoing = true))
+        // Play edition: a request takes seconds and starts from the open app, so no foreground service (no data-sync permission).
+        if (Edition.full) startForeground(NOTIF_ID, buildNotification(tr(R.string.agentsvc_quiver_ai), tr(R.string.agentsvc_working_on_your_request), ongoing = true))
 
         if (text.isEmpty()) { finishUp(); return START_NOT_STICKY }
 
@@ -66,7 +69,7 @@ class AiAgentService : Service() {
     }
 
     private fun finishUp() {
-        stopForeground(STOP_FOREGROUND_DETACH)
+        if (Edition.full) stopForeground(STOP_FOREGROUND_DETACH)
         stopSelf()
     }
 
@@ -110,7 +113,7 @@ class AiAgentService : Service() {
         /** Kicks off an agent request that survives the app being closed. */
         fun start(context: Context, text: String) {
             val intent = Intent(context, AiAgentService::class.java).putExtra(EXTRA_TEXT, text)
-            context.startForegroundService(intent)
+            if (Edition.full) context.startForegroundService(intent) else context.startService(intent)
         }
     }
 }

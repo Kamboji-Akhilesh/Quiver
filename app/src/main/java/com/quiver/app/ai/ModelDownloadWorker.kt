@@ -117,6 +117,8 @@ class ModelDownloadWorker(appContext: Context, params: WorkerParameters) :
             .notify(NOTIF_ID, buildNotification(pct))
     }
 
+    // Play never runs this worker (the download is hidden there), and its manifest has no dataSync service type.
+    @android.annotation.SuppressLint("SpecifyForegroundServiceType")
     private fun foregroundInfo(pct: Int): ForegroundInfo {
         val nm = applicationContext.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(

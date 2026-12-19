@@ -7,6 +7,8 @@
     <!-- Bank-SMS expense capture (on-device only; non-bank senders are never parsed). -->
     <!-- Play rejects this permission, so only the sideloaded edition asks for it. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Data-sync foreground services (Quiver AI tasks, model download): full edition only. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.READ_SMS"/>
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
@@ -35,6 +37,10 @@
         tools:ignore="ScopedStorage"/>
 
     <application>
+        <service android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync" tools:node="merge" />
+        <service android:name="com.quiver.app.ai.agent.AiAgentService"
+            android:foregroundServiceType="dataSync" tools:node="merge" />
         <activity
             android:name=".screenshots.ui.DeleteConfirmActivity"
             android:theme="@style/Theme.Quiver.Dialog"
