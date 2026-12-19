@@ -47,4 +47,4 @@ Quiver is not directed to children under 13.
 If this policy changes, the new version will be published at this address with a new date.
 
 ## Contact
-Questions: YOUR-CONTACT-EMAIL@example.com
+Questions: kambojiakhilesh@gmail.com

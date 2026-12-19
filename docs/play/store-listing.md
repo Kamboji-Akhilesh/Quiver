@@ -26,3 +26,8 @@ First public release.
 - `icon-512.png` — 512×512 app icon
 - `feature-graphic-1024x500.png` — feature graphic
 - Screenshots: take 4 to 8 from your real phone with some sample data (Home, Calendar, Notes, Move map, Currency); Play needs at least 2.
+
+## Privacy policy URL (paste into Play Console → App content → Privacy policy)
+https://github.com/Kamboji-Akhilesh/Quiver/blob/main/docs/play/privacy-policy.md
+
+(Works once this branch is merged to `main`. Contact email: kambojiakhilesh@gmail.com)

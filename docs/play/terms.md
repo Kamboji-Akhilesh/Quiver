@@ -12,4 +12,4 @@ By using Quiver you agree to these terms.
 6. **Liability.** To the extent the law allows, the developer is not liable for loss arising from using Quiver.
 7. **Changes.** These terms may be updated; continued use means you accept the new version.
 
-Contact: YOUR-CONTACT-EMAIL@example.com
+Contact: kambojiakhilesh@gmail.com
