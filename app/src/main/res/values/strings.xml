@@ -99,6 +99,8 @@
     <string name="ai_download_x_now_uses_your">Download %1$s now? Uses your data connection — Wi-Fi recommended. The model stays on your phone.</string>
     <string name="ai_downloads_in_the_background_you">Downloads in the background — you can close the app. It resumes if the connection drops.</string>
     <string name="ai_if_you_skip_this_quiver">If you skip this, Quiver AI can\'t answer questions or take voice commands — everything else in the app works normally. You can install it anytime from here.</string>
+    <string name="ai_needs_nano">Quiver AI on this phone needs Gemini Nano, which this phone doesn\'t have yet. Everything else in Quiver works normally, and you can still ask Gemini from outside the app.</string>
+    <string name="ai_needs_nano_short">Needs Gemini Nano</string>
     <string name="ai_nano_title">Use Gemini on this phone</string>
     <string name="ai_nano_body">Your phone has Gemini Nano. Quiver AI can run on it: no 530 MB download, and nothing leaves the phone.</string>
     <string name="ai_nano_use">Use Gemini Nano</string>

@@ -109,7 +109,7 @@ fun QuiverAiPanel(onClose: () -> Unit, initialInput: String? = null, startMic: B
                         when (val s = state) {
                             is ModelState.Ready -> tr(R.string.ai_on_device_x, s.label)
                             is ModelState.Downloading -> tr(R.string.ai_installing_model)
-                            else -> tr(R.string.ai_install_to_start)
+                            else -> if (AiModel.canDownload) tr(R.string.ai_install_to_start) else tr(R.string.ai_needs_nano_short)
                         },
                         fontSize = 12.sp, color = colors.dim,
                     )
@@ -187,7 +187,7 @@ private fun SetupBody(vm: AiViewModel, error: String?, current: String? = null, 
             }
             item { Text(tr(R.string.ai_the_log_stays_on_your), fontSize = 12.sp, color = colors.faint, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 24.dp)) }
         } else {
-            item {
+            if (AiModel.canDownload) item {
                 Text(tr(R.string.ai_quiver_ai_runs_entirely_on), fontSize = 14.sp, color = colors.text, lineHeight = 20.sp)
             }
             if (error != null) {
@@ -211,32 +211,36 @@ private fun SetupBody(vm: AiViewModel, error: String?, current: String? = null, 
                     else PillButton(tr(R.string.ai_nano_use), filled = true) { vm.enableNano() }
                 }
             }
-            item {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surf)
-                        .border(1.dp, AiA.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).padding(16.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(AiModel.DISPLAY_NAME, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = colors.text)
-                        Text(AiModel.SIZE_LABEL, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Accents.Hub.txt(colors.dark))
-                    }
-                    Text(
-                        tr(R.string.ai_adds_notes_tasks_and_events),
-                        fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    if (!confirm) {
-                        PillButton(tr(R.string.ai_install), filled = true) { confirm = true }
-                    } else {
-                        Text(tr(R.string.ai_download_x_now_uses_your, AiModel.SIZE_LABEL), fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp)
-                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PillButton(tr(R.string.ai_not_now), filled = false) { confirm = false }
-                            PillButton(tr(R.string.ai_download), filled = true) { vm.download(); confirm = false }
+            if (AiModel.canDownload) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surf)
+                            .border(1.dp, AiA.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).padding(16.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(AiModel.DISPLAY_NAME, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = colors.text)
+                            Text(AiModel.SIZE_LABEL, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Accents.Hub.txt(colors.dark))
+                        }
+                        Text(
+                            tr(R.string.ai_adds_notes_tasks_and_events),
+                            fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        if (!confirm) {
+                            PillButton(tr(R.string.ai_install), filled = true) { confirm = true }
+                        } else {
+                            Text(tr(R.string.ai_download_x_now_uses_your, AiModel.SIZE_LABEL), fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp)
+                            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PillButton(tr(R.string.ai_not_now), filled = false) { confirm = false }
+                                PillButton(tr(R.string.ai_download), filled = true) { vm.download(); confirm = false }
+                            }
                         }
                     }
                 }
+            } else if (nano != FeatureStatus.DOWNLOADABLE && nano != FeatureStatus.DOWNLOADING) item {
+                Text(tr(R.string.ai_needs_nano), fontSize = 13.sp, color = colors.dim, lineHeight = 18.sp)
             }
-            item {
+            if (AiModel.canDownload) item {
                 Text(tr(R.string.ai_if_you_skip_this_quiver), fontSize = 12.sp, color = colors.faint, lineHeight = 17.sp, modifier = Modifier.padding(bottom = 24.dp))
             }
         }

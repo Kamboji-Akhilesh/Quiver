@@ -10,6 +10,9 @@ package com.quiver.app.ai
  * `.task` bundling step is needed before a fine-tune can ship.
  */
 object AiModel {
+    /** The Gemma download is gated and needs a build-time token; release builds without one must not offer it. */
+    val canDownload: Boolean get() = com.quiver.app.BuildConfig.HF_TOKEN.isNotBlank()
+
     const val DISPLAY_NAME = "Quiver AI (Gemma 3 1B)"
 
     // MediaPipe LLM Inference bundle (int4), NOT a GGUF: ~530 MB and GPU-capable,
