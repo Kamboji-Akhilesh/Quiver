@@ -21,8 +21,8 @@ Calendar reminders can be set to "ring" like an alarm or call, so a time-critica
 ## Exact alarms (`USE_EXACT_ALARM`)
 Quiver is a calendar and reminder app: alerts must fire at the exact minute the user set. Inexact alarms would make reminders late.
 
-## Ignore battery optimisations (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) — see note
-Used once to ask the user to let reminders and activity recording run reliably on phones whose battery managers stop background work. **Play often rejects this permission.** If the review pushes back, remove it from the Play build and use the settings shortcut `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, which needs no permission.
+## Ignore battery optimisations
+Not requested in the Play edition (only the sideloaded full edition declares it). Play reminders use `setAlarmClock`, which fires on time without it. Nothing to declare.
 
 ## Record audio (`RECORD_AUDIO`)
 Voice input for Quiver AI and for dictating notes. Audio is turned into text by the phone's speech recogniser and is not stored by Quiver.
