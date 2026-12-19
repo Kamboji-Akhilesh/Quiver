@@ -14,6 +14,10 @@ import com.quiver.app.notes.data.Note
 import com.quiver.app.notes.data.NotesStore
 import com.quiver.app.currency.data.CurrencyRepository
 import com.quiver.app.move.data.MoveDatabase
+import com.quiver.app.currency.data.RateAlert
+import com.quiver.app.currency.data.RateAlertLogic
+import com.quiver.app.currency.data.RateAlertStore
+import com.quiver.app.currency.worker.RateAlertWorker
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -200,4 +204,72 @@ class QuiverAppFunctions {
             }
             String.format(Locale.US, "%d activities, %.1f km, %d min moving.\nLatest:\n%s", rows.size, km, mins, recent)
         }
+
+    /**
+     * Add text to the end of an existing Quiver note.
+     *
+     * @param appFunctionContext The execution context supplied by the system.
+     * @param titleContains Words from the title of the note to add to; the most recently edited match is used.
+     * @param text The text to append.
+     * @return What was updated, or why nothing was.
+     */
+    @AppFunction(isDescribedByKDoc = true)
+    suspend fun appendToNote(appFunctionContext: AppFunctionContext, titleContains: String, text: String): String =
+        withContext(Dispatchers.IO) {
+            val add = text.trim()
+            if (add.isEmpty()) return@withContext "Nothing to add."
+            val store = NotesStore(appFunctionContext.context)
+            val target = store.getAll().filter { titleContains.isBlank() || it.title.contains(titleContains, true) }
+                .maxByOrNull { it.updatedAtMillis } ?: return@withContext "No matching note."
+            store.put(target.copy(body = (target.body.trimEnd() + "\n\n" + add).trim(), updatedAtMillis = System.currentTimeMillis()))
+            "Added to note \"${target.title.ifBlank { "Untitled" }}\"."
+        }
+
+    /**
+     * Add a calendar event (not a to-do) to Quiver, with a reminder at its start time.
+     *
+     * @param appFunctionContext The execution context supplied by the system.
+     * @param title What the event is, e.g. "Dentist".
+     * @param date The date as "YYYY-MM-DD".
+     * @param time The start time in 24-hour "HH:mm".
+     * @return Confirmation with the start time.
+     */
+    @AppFunction(isDescribedByKDoc = true)
+    suspend fun createEvent(appFunctionContext: AppFunctionContext, title: String, date: String, time: String): String =
+        withContext(Dispatchers.IO) {
+            val context = appFunctionContext.context
+            val start = WhenResolver.resolve(date.ifBlank { null }, time.ifBlank { null })
+            val store = CalendarStore(context)
+            val entry = CalendarEntry(
+                id = store.nextId(), type = EntryType.EVENT, title = title.trim(), startMillis = start,
+                endMillis = start + 3_600_000, allDay = false, done = false,
+                alertStyle = AlertStyle.NOTIFICATION, alertLead = AlertLead.AT_TIME,
+                createdAtMillis = System.currentTimeMillis(),
+            )
+            store.put(entry)
+            AlertScheduler.reschedule(context, entry)
+            "Added event \"${entry.title}\" for " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(start))
+        }
+
+    /**
+     * Ask Quiver to notify the user when an exchange rate crosses a level.
+     *
+     * @param appFunctionContext The execution context supplied by the system.
+     * @param from The 3-letter code of the currency to price, e.g. "USD".
+     * @param to The 3-letter code it is priced in, e.g. "INR".
+     * @param threshold The rate to watch for: 1 unit of [from] in [to].
+     * @return Confirmation, or why the alert could not be set.
+     */
+    @AppFunction(isDescribedByKDoc = true)
+    suspend fun addRateAlert(appFunctionContext: AppFunctionContext, from: String, to: String, threshold: Double): String {
+        val context = appFunctionContext.context
+        val f = from.trim().uppercase(); val t = to.trim().uppercase()
+        if (threshold <= 0) return "The rate must be positive."
+        val current = CurrencyRepository(context).rateBetween(f, t) ?: return "No rate available for $f to $t."
+        val store = RateAlertStore(context)
+        val above = RateAlertLogic.directionAbove(current, threshold)
+        store.saveAll(store.getAll() + RateAlert(store.nextId(), f, t, threshold, above, System.currentTimeMillis(), current))
+        RateAlertWorker.ensureScheduled(context)
+        return "Alert set: I'll notify you when 1 $f ${if (above) "rises past" else "falls below"} $threshold $t."
+    }
 }

@@ -22,7 +22,8 @@ Annotated `@AppFunction(isDescribedByKDoc = true)`, `suspend`, first parameter
 
 - `createNote(title, content)`, `createTask(title, date, time)`
 - `listUpcoming(days)`, `searchNotes(query)`, `convertCurrency(amount, from, to)`, `moveSummary(days)` (read-only, return plain text)
-- `addExpense(...)` lives in `src/full/.../FullAppFunctions.kt`, so the Play edition never advertises it.
+- Full edition only (`src/full/.../FullAppFunctions.kt`): `addExpense`, `listExpenses(month)`, `searchScreenshots(query)`, `focusToday()`. Play never advertises them.
+- `appendToNote`, `createEvent`, `addRateAlert` are in both editions. Starting a Move recording is deliberately not exposed (needs GPS and a foreground service).
 
 Returns are `@AppFunctionSerializable` data classes with inline-KDoc properties.
 The class is no-arg so the runtime can instantiate it without DI.
