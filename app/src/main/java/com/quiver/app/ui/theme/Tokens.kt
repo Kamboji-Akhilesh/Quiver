@@ -264,6 +264,18 @@ fun QuiverTheme(
     } else {
         lightColorScheme(primary = accent.deep, background = colors.bg, surface = colors.bg, onSurface = colors.text)
     }
+    // Status/nav bar icons follow the app's theme, not the phone's (else white icons on a light page).
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            (view.context as? android.app.Activity)?.window?.let {
+                androidx.core.view.WindowCompat.getInsetsController(it, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+        }
+    }
     CompositionLocalProvider(
         LocalQuiverColors provides colors,
         LocalPalette provides palette,
