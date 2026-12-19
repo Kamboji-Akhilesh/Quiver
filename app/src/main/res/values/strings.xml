@@ -99,10 +99,10 @@
     <string name="ai_download_x_now_uses_your">Download %1$s now? Uses your data connection — Wi-Fi recommended. The model stays on your phone.</string>
     <string name="ai_downloads_in_the_background_you">Downloads in the background — you can close the app. It resumes if the connection drops.</string>
     <string name="ai_if_you_skip_this_quiver">If you skip this, Quiver AI can\'t answer questions or take voice commands — everything else in the app works normally. You can install it anytime from here.</string>
-    <string name="ai_use_assistant_title">Use your phone\'s assistant</string>
-    <string name="ai_use_assistant_body">No download. Gemini can add notes, tasks, events and rate alerts, and read your calendar, notes and activities. Try: “add a note in Quiver: call mom”, or “what\'s on my Quiver calendar this week?”.</string>
-    <string name="ai_open_assistant">Open assistant</string>
-    <string name="ai_no_assistant">No assistant found on this phone</string>
+    <string name="ai_nano_title">Use Gemini on this phone</string>
+    <string name="ai_nano_body">Your phone has Gemini Nano. Quiver AI can run on it: no 530 MB download, and nothing leaves the phone.</string>
+    <string name="ai_nano_use">Use Gemini Nano</string>
+    <string name="ai_nano_getting">Getting Gemini Nano…</string>
     <string name="ai_install">Install</string>
     <string name="ai_install_to_start">Install to start</string>
     <string name="ai_installed_model">INSTALLED MODEL</string>

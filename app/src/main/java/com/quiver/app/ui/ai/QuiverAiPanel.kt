@@ -1,8 +1,7 @@
 package com.quiver.app.ui.ai
 
 import com.quiver.app.R
-import android.content.Intent
-import android.widget.Toast
+import com.google.mlkit.genai.common.FeatureStatus
 import androidx.compose.runtime.ReadOnlyComposable
 
 import com.quiver.app.ui.locale.tr
@@ -163,6 +162,7 @@ private fun SetupBody(vm: AiViewModel, error: String?, current: String? = null, 
     val colors = Quiver.colors
     val context = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
+    val nano by vm.modelManager.nanoStatus.collectAsState()
 
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (current != null) {
@@ -197,22 +197,18 @@ private fun SetupBody(vm: AiViewModel, error: String?, current: String? = null, 
                     }
                 }
             }
-            // No download needed: the phone's own assistant (Gemini) can drive Quiver
-            // through AppFunctions, so offer it first.
-            item {
+            // Phones that have Gemini Nano (AICore) can run Quiver AI on it, no 530 MB download.
+            // AVAILABLE flips the whole panel to chat, so only the "get it first" cases show here.
+            if (nano == FeatureStatus.DOWNLOADABLE || nano == FeatureStatus.DOWNLOADING) item {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surf)
                         .border(1.dp, colors.border, RoundedCornerShape(18.dp)).padding(16.dp),
                 ) {
-                    Text(tr(R.string.ai_use_assistant_title), fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = colors.text)
-                    Text(tr(R.string.ai_use_assistant_body), fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(tr(R.string.ai_nano_title), fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Display, color = colors.text)
+                    Text(tr(R.string.ai_nano_body), fontSize = 12.5.sp, color = colors.dim, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(14.dp))
-                    PillButton(tr(R.string.ai_open_assistant), filled = true) {
-                        val ok = listOf(Intent.ACTION_VOICE_COMMAND, Intent.ACTION_ASSIST).any {
-                            runCatching { context.startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-                        }
-                        if (!ok) Toast.makeText(context, tr(R.string.ai_no_assistant), Toast.LENGTH_LONG).show()
-                    }
+                    if (nano == FeatureStatus.DOWNLOADING) Text(tr(R.string.ai_nano_getting), fontSize = 12.5.sp, color = colors.dim)
+                    else PillButton(tr(R.string.ai_nano_use), filled = true) { vm.enableNano() }
                 }
             }
             item {

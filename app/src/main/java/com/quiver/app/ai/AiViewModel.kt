@@ -52,11 +52,13 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Mirror the background agent's progress/result into the chat transcript.
         viewModelScope.launch { AgentBus.state.collect(::renderAgent) }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { modelManager.refreshNano() }
     }
 
     fun setLanguage(l: VoiceLang) { lang = l }
 
     fun download() = modelManager.startDownload()
+    fun enableNano() { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { modelManager.enableNano() } }
     fun deleteModel() {
         modelManager.deleteAll()
         messages.clear()
@@ -71,7 +73,7 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
     fun send(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || generating) return
-        if (modelManager.installedFile() == null) {
+        if (!modelManager.isReady()) {
             messages.add(ChatMsg(seq++, fromUser = false, text = "Set up an AI model first to use Quiver AI."))
             return
         }

@@ -158,6 +158,8 @@ dependencies {
 
     // On-device LLM runtime: runs the Gemma 3 1B .task (MediaPipe LLM Inference).
     implementation(libs.mediapipe.tasks.genai)
+    // Gemini Nano (the model already on the phone, via AICore) for the in-app chat on supported phones.
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
 
     // On-device OCR for screenshot search (bundled Latin + Devanagari models)
     implementation(libs.mlkit.text.recognition)
