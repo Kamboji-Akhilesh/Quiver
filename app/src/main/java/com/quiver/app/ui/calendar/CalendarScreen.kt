@@ -12,6 +12,7 @@ import com.quiver.app.ui.locale.monthName
 import com.quiver.app.ui.locale.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -549,6 +550,25 @@ private fun NewEventSheet(day: LocalDate, ac: Accent, editing: CalendarEntry? = 
                 SelectChip(tr(R.string.calendar_none), alert == AlertStyle.NONE, ac, Modifier.weight(1f)) { alert = AlertStyle.NONE }
                 SelectChip(tr(R.string.calendar_notify), alert == AlertStyle.NOTIFICATION, ac, Modifier.weight(1f)) { alert = AlertStyle.NOTIFICATION }
                 SelectChip(tr(R.string.calendar_call), alert == AlertStyle.CALL, ac, Modifier.weight(1f)) { alert = AlertStyle.CALL }
+            }
+            // Android 14+ leaves full-screen notifications off for apps that aren't alarm/call apps.
+            if (alert == AlertStyle.CALL && Build.VERSION.SDK_INT >= 34 &&
+                !appCtx.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+            ) {
+                Text(
+                    tr(R.string.calendar_allow_fullscreen),
+                    Modifier.fillMaxWidth().clickable {
+                        runCatching {
+                            appCtx.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    android.net.Uri.parse("package:${appCtx.packageName}"),
+                                ),
+                            )
+                        }
+                    },
+                    fontSize = 13.sp, color = ac.a, fontWeight = FontWeight.SemiBold,
+                )
             }
             // lead time
             if (alert != AlertStyle.NONE) {

@@ -67,6 +67,8 @@
     <string name="onboarding_not_now">Not now</string>
     <string name="onboarding_install_ai">Install AI model</string>
     <string name="onboarding_maybe_later">Maybe later</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_p3_body_nano">Quiver AI runs on your phone with Gemini Nano, on phones that support it. Everything else in Quiver works without it.</string>
 
     <!-- Calendar quick-add -->
     <string name="quick_add_placeholder">Quick add — “dentist tomorrow 6pm”</string>
@@ -129,6 +131,7 @@
     <string name="calendar_add_task">Add task</string>
     <string name="calendar_alert">Alert</string>
     <string name="calendar_call">Call</string>
+    <string name="calendar_allow_fullscreen">Tap to allow full-screen reminders, so the call screen shows over the lock screen</string>
     <string name="calendar_call_reminder">Call reminder</string>
     <string name="calendar_close">Close</string>
     <string name="calendar_completed">Completed</string>
