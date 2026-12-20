@@ -178,6 +178,8 @@ dependencies {
 
     // Move tracker: fused location (same engine Strava/Google Fit use) + OpenStreetMap tiles.
     implementation(libs.play.services.location)
+    // Play in-app updates: prompt for a newer Play version (Play edition only; no-op when sideloaded)
+    implementation("com.google.android.play:app-update:2.1.0")
     implementation(libs.osmdroid)
 
     testImplementation(libs.junit)

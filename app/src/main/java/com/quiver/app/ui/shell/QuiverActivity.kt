@@ -26,6 +26,18 @@ class QuiverActivity : ComponentActivity() {
     /** One-shot deep-link command (app shortcut / share router) for the shell. */
     private val command = mutableStateOf<ShellCommand?>(null)
 
+    private val update = com.quiver.app.update.InAppUpdate(this)
+
+    override fun onStart() {
+        super.onStart()
+        update.onStart()
+    }
+
+    override fun onStop() {
+        update.onStop()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -36,6 +48,8 @@ class QuiverActivity : ComponentActivity() {
             QuiverApp(
                 command = command.value,
                 onCommandConsumed = { command.value = null },
+                updateReady = update.ready,
+                onInstallUpdate = update::install,
                 showOnboarding = firstRun,
                 onOnboarded = { prefs.edit().putBoolean("onboarded", true).apply() },
             )
