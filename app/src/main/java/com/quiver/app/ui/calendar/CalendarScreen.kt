@@ -106,6 +106,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.quiver.app.calendar.alert.Snooze
 
 private val CallPink = Color(0xFFFB7185)
 private val TaskAmber = Color(0xFFFBBF24)
@@ -148,6 +149,8 @@ fun CalendarScreen(state: QuiverState) {
 
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
+    // Paging months moves the selection too (today if it's this month, else the 1st), so the agenda below always matches the month shown.
+    fun goMonth(m: YearMonth) { month = m; selected = if (m == YearMonth.now()) LocalDate.now() else m.atDay(1) }
     var sheet by remember { mutableStateOf<CalSheet?>(null) }
     var quickText by remember { mutableStateOf("") }
 
@@ -239,8 +242,8 @@ fun CalendarScreen(state: QuiverState) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${monthName(month.month)} ${month.year}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = Display, color = colors.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            QvIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, { month = month.minusMonths(1) }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, contentDescription = "Previous month")
-                            QvIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, { month = month.plusMonths(1) }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, contentDescription = "Next month")
+                            QvIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, { goMonth(month.minusMonths(1)) }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, contentDescription = "Previous month")
+                            QvIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, { goMonth(month.plusMonths(1)) }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, contentDescription = "Next month")
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -394,6 +397,7 @@ private fun EventRow(e: CalendarEntry, ac: Accent, onClick: () -> Unit, onToggle
             }
         }.joinToString(" · ").ifEmpty { if (e.isTask) tr(R.string.calendar_tap_to_complete) else tr(R.string.calendar_event) }
     }
+    val snoozed = Snooze.label(LocalContext.current, e.id)
     val lt = if (e.allDay) null else Instant.ofEpochMilli(e.startMillis).atZone(ZoneId.systemDefault()).toLocalTime()
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).glass(colors, RoundedCornerShape(16.dp)).clickable(onClick = onClick)
@@ -418,7 +422,8 @@ private fun EventRow(e: CalendarEntry, ac: Accent, onClick: () -> Unit, onToggle
         )
         Column(Modifier.weight(1f)) {
             Text(e.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (e.done) colors.dim else colors.text, textDecoration = if (e.done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null, maxLines = 1)
-            Text(subtitle, fontSize = 12.sp, color = colors.dim, maxLines = 1)
+            if (snoozed != null) Text(snoozed, fontSize = 12.sp, color = TaskAmber, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            else Text(subtitle, fontSize = 12.sp, color = colors.dim, maxLines = 1)
         }
     }
 }
@@ -687,6 +692,9 @@ private fun EventViewSheet(e: CalendarEntry, ac: Accent, onDismiss: () -> Unit, 
                         },
                         fontSize = 12.5.sp, color = colors.dim,
                     )
+                    Snooze.label(LocalContext.current, e.id)?.let {
+                        Text(it, fontSize = 12.5.sp, color = TaskAmber, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             // Tasks get a done toggle.

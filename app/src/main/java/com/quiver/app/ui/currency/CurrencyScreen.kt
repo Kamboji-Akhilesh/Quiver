@@ -178,7 +178,7 @@ private fun ConvertTab(vm: CurrencyViewModel, ac: Accent, openPicker: (String) -
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AmountCard(tr(R.string.currency_you_send), vm.from, { openPicker("from") }) {
                     BasicTextField(
-                        vm.amount, { vm.amount = it.filter { c -> c.isDigit() || c == '.' } },
+                        vm.amount, { vm.updateAmount(decimalOnly(it)) },
                         textStyle = TextStyle(color = colors.text, fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFamily = Mono),
                         cursorBrush = SolidColor(ac.a), singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -581,7 +581,7 @@ private fun AlertsTab(vm: CurrencyViewModel, ac: Accent, openPicker: (String) ->
                 ) {
                     if (threshold.isEmpty()) Text(rate?.let { fmt(it) } ?: "90.00", color = colors.faint, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = Mono)
                     BasicTextField(
-                        threshold, { threshold = it.filter { c -> c.isDigit() || c == '.' } },
+                        threshold, { threshold = decimalOnly(it) },
                         textStyle = TextStyle(color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = Mono),
                         cursorBrush = SolidColor(ac.a), singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -682,3 +682,10 @@ private val NAMES = mapOf(
     "INR" to R.string.currency_indian_rupee, "AUD" to R.string.currency_australian_dollar, "CAD" to R.string.currency_canadian_dollar,
     "CHF" to R.string.currency_swiss_franc, "CNY" to R.string.currency_chinese_yuan, "SGD" to R.string.currency_singapore_dollar,
 )
+
+/** Digits with at most one decimal point ("1.2.3" -> "1.23"). */
+private fun decimalOnly(raw: String): String {
+    val t = raw.filter { it.isDigit() || it == '.' }
+    val i = t.indexOf('.')
+    return if (i < 0) t else t.substring(0, i + 1) + t.substring(i + 1).replace(".", "")
+}

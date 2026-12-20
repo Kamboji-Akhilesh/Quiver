@@ -32,6 +32,7 @@ import com.quiver.app.ui.hub.HubScreen
 import com.quiver.app.ui.ai.QuiverAiPanel
 import com.quiver.app.ui.notes.NotesScreen
 import com.quiver.app.ui.onboarding.OnboardingOverlay
+import com.quiver.app.ui.onboarding.PermissionGate
 import com.quiver.app.ui.screenshots.ScreenshotsScreen
 import com.quiver.app.ui.theme.Accents
 import com.quiver.app.ui.theme.AppKey
@@ -132,6 +133,12 @@ fun QuiverApp(
                         state.aiOpen = true
                     }
                 }
+            }
+
+            // Re-ask for whatever a mini-app still needs each time it's opened.
+            var gateClosed by remember(state.app) { mutableStateOf(false) }
+            if (!onboarding && !gateClosed && !state.settingsOpen) {
+                PermissionGate(state.app) { gateClosed = true }
             }
 
             // Toast on top of everything

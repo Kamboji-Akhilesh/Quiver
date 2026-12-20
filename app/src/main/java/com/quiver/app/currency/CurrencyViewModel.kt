@@ -32,11 +32,17 @@ class CurrencyViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = CurrencyRepository(app)
 
     // --- Converter tab ---
-    var amount by mutableStateOf("100")
-    var from by mutableStateOf("USD")
+    // Remembered across launches: what you last converted, and between which currencies.
+    private val prefs = app.getSharedPreferences("currency_converter", android.content.Context.MODE_PRIVATE)
+    var amount by mutableStateOf(prefs.getString("amount", "100") ?: "100")
         private set
-    var to by mutableStateOf("INR")
+    var from by mutableStateOf(prefs.getString("from", "USD") ?: "USD")
         private set
+    var to by mutableStateOf(prefs.getString("to", "INR") ?: "INR")
+        private set
+
+    fun updateAmount(v: String) { amount = v; prefs.edit().putString("amount", v).apply() }
+    private fun saveCodes() = prefs.edit().putString("from", from).putString("to", to).apply()
     var range by mutableStateOf(HistoryRange.D30)
         private set
 
@@ -64,9 +70,9 @@ class CurrencyViewModel(app: Application) : AndroidViewModel(app) {
         loadRates()
     }
 
-    fun selectFrom(code: String) { from = code; loadConverter(); loadSeries() }
-    fun selectTo(code: String) { to = code; loadSeries() }
-    fun swap() { val f = from; from = to; to = f; loadConverter(); loadSeries() }
+    fun selectFrom(code: String) { from = code; saveCodes(); loadConverter(); loadSeries() }
+    fun selectTo(code: String) { to = code; saveCodes(); loadSeries() }
+    fun swap() { val f = from; from = to; to = f; saveCodes(); loadConverter(); loadSeries() }
     fun selectRange(r: HistoryRange) { range = r; loadSeries() }
     fun selectRatesBase(code: String) { ratesBase = code; loadRates() }
 

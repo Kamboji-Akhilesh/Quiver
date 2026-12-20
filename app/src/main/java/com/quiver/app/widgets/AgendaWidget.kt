@@ -160,6 +160,9 @@ class AgendaWidget : GlanceAppWidget() {
                     ),
                     maxLines = 1,
                 )
+                com.quiver.app.calendar.alert.Snooze.label(androidx.glance.LocalContext.current, e.id)?.let {
+                    Text(it, style = TextStyle(color = WidgetAmber, fontSize = 10.sp), maxLines = 1)
+                }
             }
             Text(
                 if (e.allDay) tr(R.string.common_all_day)

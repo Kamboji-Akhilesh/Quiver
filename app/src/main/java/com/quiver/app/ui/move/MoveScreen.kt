@@ -108,6 +108,7 @@ import com.quiver.app.move.Gpx
 import com.quiver.app.move.MoveFormat
 import com.quiver.app.move.MovePrefs
 import com.quiver.app.move.MoveRecorder
+import com.quiver.app.ui.onboarding.Perm
 import com.quiver.app.move.MoveRecovery
 import com.quiver.app.move.MoveSummary
 import com.quiver.app.move.MoveType
@@ -211,9 +212,32 @@ fun MoveScreen(state: QuiverState) {
 internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?) -> Unit {
     val context = LocalContext.current
     var pending by remember { mutableStateOf<Pair<MoveType, Long?>?>(null) }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+    // The app permission can be granted while the phone's Location switch (quick panel) is off, and then
+    // no fixes ever arrive. Ask Android to turn it on, like other fitness apps do.
+    val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         val (type, route) = pending ?: return@rememberLauncherForActivityResult
-        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) MoveRecorder.start(context, type, route)
+        // Some phones report "cancelled" even after switching it on, so trust the switch itself.
+        val on = r.resultCode == android.app.Activity.RESULT_OK ||
+            context.getSystemService(android.location.LocationManager::class.java).isLocationEnabled
+        if (on) MoveRecorder.start(context, type, route)
+        else state.toast(tr(R.string.move_location_must_be_on), ToastKind.Info)
+    }
+    fun startWhenLocationOn() {
+        val (type, route) = pending ?: return
+        val req = com.google.android.gms.location.LocationSettingsRequest.Builder()
+            .addLocationRequest(com.google.android.gms.location.LocationRequest.Builder(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, 1_000L).build())
+            .setAlwaysShow(true).build()
+        com.google.android.gms.location.LocationServices.getSettingsClient(context).checkLocationSettings(req)
+            .addOnSuccessListener { MoveRecorder.start(context, type, route) }
+            .addOnFailureListener { e ->
+                val resolvable = e as? com.google.android.gms.common.api.ResolvableApiException
+                if (resolvable != null) turnOn.launch(androidx.activity.result.IntentSenderRequest.Builder(resolvable.resolution).build())
+                else MoveRecorder.start(context, type, route) // can't check (no Play services): try anyway
+            }
+    }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (pending == null) return@rememberLauncherForActivityResult
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true || Perm.Location.granted(context)) startWhenLocationOn()
         else state.toast(tr(R.string.move_precise_location_is_needed_to), ToastKind.Info)
     }
     return { type, route ->
@@ -365,7 +389,8 @@ private fun StepsCard(moves: List<MoveEntity>, onOpen: () -> Unit) {
     val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
     val achieved = week.count { (byDay[it.toString()] ?: 0) >= goal }
     val weekStart = startOfWeekMillis()
-    val activeMin = moves.filter { it.startedAt >= weekStart }.sumOf { it.movingMs } / 60_000
+    val liveMs = MoveRecorder.live.collectAsState().value?.takeIf { it.startedAt >= weekStart }?.movingMs ?: 0L
+    val activeMin = (moves.filter { it.startedAt >= weekStart }.sumOf { it.movingMs } + liveMs) / 60_000
     val target = Steps.weeklyMinutes(context)
 
     Column(Modifier.fillMaxWidth().glass(colors).clickable(onClick = onOpen).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -456,7 +481,10 @@ internal val EXPLORE_GOALS = listOf(1, 2, 5, 10)
 private fun WeekCard(moves: List<MoveEntity>) {
     val colors = Quiver.colors
     val ac = Accents.Move
-    if (moves.isEmpty()) return
+    // A recording in progress isn't saved yet (it is only "finished" on Stop), so without
+    // this the week showed 0.00 km while the live meter above was already counting.
+    val live = MoveRecorder.live.collectAsState().value?.takeIf { it.startedAt >= startOfWeekMillis() }
+    if (moves.isEmpty() && live == null) return
     val context = LocalContext.current
     val prefs = remember { MovePrefs(context) }
     val goalKm = remember { prefs.exploreGoalKm }
@@ -468,9 +496,12 @@ private fun WeekCard(moves: List<MoveEntity>) {
     Spacer(Modifier.height(4.dp))
     Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row {
-            WeekStat(MoveFormat.km(r.week.distanceM), tr(R.string.move_stat_distance), WeekReport.change(r.week.distanceM, r.previous.distanceM), Modifier.weight(1f))
-            WeekStat(MoveFormat.duration(r.week.movingMs), tr(R.string.move_moving_time), WeekReport.change(r.week.movingMs.toDouble(), r.previous.movingMs.toDouble()), Modifier.weight(1f))
-            WeekStat(r.week.count.toString(), tr(R.string.move_week_activities), WeekReport.change(r.week.count.toDouble(), r.previous.count.toDouble()), Modifier.weight(1f))
+            val dist = r.week.distanceM + (live?.distanceM ?: 0.0)
+            val moving = r.week.movingMs + (live?.movingMs ?: 0L)
+            val count = r.week.count + if (live != null) 1 else 0
+            WeekStat(MoveFormat.km(dist), tr(R.string.move_stat_distance), WeekReport.change(dist, r.previous.distanceM), Modifier.weight(1f))
+            WeekStat(MoveFormat.duration(moving), tr(R.string.move_moving_time), WeekReport.change(moving.toDouble(), r.previous.movingMs.toDouble()), Modifier.weight(1f))
+            WeekStat(count.toString(), tr(R.string.move_week_activities), WeekReport.change(count.toDouble(), r.previous.count.toDouble()), Modifier.weight(1f))
         }
         Text(
             listOfNotNull(

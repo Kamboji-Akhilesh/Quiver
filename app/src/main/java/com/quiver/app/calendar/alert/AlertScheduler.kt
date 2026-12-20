@@ -24,7 +24,14 @@ object AlertScheduler {
     fun scheduleAt(context: Context, id: Long, atMillis: Long) =
         scheduleAt(context, id, atMillis, pending(context, id))
 
+    /** Pushes the alert to [atMillis] and records it so the UI can show "Snoozed till …". */
+    fun snooze(context: Context, id: Long, atMillis: Long) {
+        scheduleAt(context, id, atMillis)
+        Snooze.set(context, id, atMillis)
+    }
+
     fun cancel(context: Context, id: Long) {
+        Snooze.clear(context, id)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(pending(context, id))
     }

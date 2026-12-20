@@ -68,6 +68,51 @@
     <string name="onboarding_install_ai">Install AI model</string>
     <string name="onboarding_maybe_later">Maybe later</string>
     <string name="onboarding_get_started">Get started</string>
+    <string name="move_location_must_be_on">Turn Location on to record. Move needs GPS to measure your route.</string>
+    <string name="settings_reminder_tune">Reminder tune</string>
+    <string name="settings_reminder_tune_sub">%1$s · plays like an alarm, even on silent. Only for Quiver.</string>
+
+    <string name="call_voice_needs_mic">Microphone is off, so voice reschedule can\'t listen. Use the 10 / 30 / 60 min buttons, or allow it in Quiver\'s settings.</string>
+    <string name="call_voice_unavailable">Voice isn\'t available on this phone. Use the 10 / 30 / 60 min buttons.</string>
+    <string name="call_listening">Listening… say e.g. \"remind me in 15 minutes\"</string>
+    <string name="call_didnt_catch">Didn\'t catch that. Try again or tap a snooze time.</string>
+
+    <string name="snoozed_till">Snoozed till %1$s</string>
+
+    <!-- Permissions (onboarding pages + mini-app re-ask) -->
+    <string name="perm_allow">Allow</string>
+    <string name="perm_not_now">Not now</string>
+    <string name="perm_done">Done</string>
+    <string name="perm_needed_title">Allow these to use %1$s</string>
+    <string name="perm_page_calendar">Reminders that actually reach you. Without these, alerts can arrive late, silently, or not as a full-screen call.</string>
+    <string name="perm_page_move">Count your steps and track walks, runs and rides on the map.</string>
+    <string name="perm_page_screenshots">Spot fresh screenshots so Quiver can offer to tidy, search and clean them up.</string>
+    <string name="perm_page_expenses">Log spends automatically from bank texts and payment notifications. Everything stays on this phone.</string>
+    <string name="perm_page_focus">See which apps you use so Focus can limit them.</string>
+    <string name="perm_page_currency">Get told when a rate you are watching crosses your target.</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_why">Lets reminders, rate alerts and cleanup offers show up at all.</string>
+    <string name="perm_exact_alarm">Alarms &amp; reminders</string>
+    <string name="perm_exact_alarm_why">Fires each reminder at the exact minute, even when the phone is idle.</string>
+    <string name="perm_fullscreen">Full-screen alerts</string>
+    <string name="perm_fullscreen_why">Lets a call-style reminder take over the screen, even on the lock screen.</string>
+    <string name="perm_mic">Microphone</string>
+    <string name="perm_mic_why">So you can say \"in 20 minutes\" to reschedule a reminder by voice.</string>
+    <string name="perm_battery">Run in background</string>
+    <string name="perm_battery_why">Stops battery savers from killing reminders before they ring.</string>
+    <string name="perm_activity">Physical activity</string>
+    <string name="perm_activity_why">Reads the step counter for your daily step count.</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_location_why">Draws your route and measures distance while you move.</string>
+    <string name="perm_media">Photos</string>
+    <string name="perm_media_why">Lets Quiver see new screenshots. Nothing is uploaded.</string>
+    <string name="perm_sms">Bank SMS</string>
+    <string name="perm_sms_why">Reads transaction texts to log spends. Processed on-device only.</string>
+    <string name="perm_notif_access">Notification access</string>
+    <string name="perm_notif_access_why">Reads UPI and payment notifications to log spends.</string>
+    <string name="perm_usage">Usage access</string>
+    <string name="perm_usage_why">Knows which app is open so Focus can block distractions.</string>
+
     <string name="onboarding_p3_body_nano">Quiver AI runs on your phone with Gemini Nano, on phones that support it. Everything else in Quiver works without it.</string>
 
     <!-- Calendar quick-add -->
@@ -626,7 +671,7 @@
     <string name="activity_n_steps">%1$s steps</string>
     <string name="activity_auto">auto</string>
     <string name="activity_none">No activities in this period.</string>
-    <string name="activity_goals_x">Goals: %1$s steps a day · %2$d active minutes a week · edit</string>
+    <string name="activity_goals_x">Goals: %1$s steps a day · %2$d active minutes a week</string>
     <string name="activity_goals">Your goals</string>
     <string name="activity_goal_steps">steps a day</string>
     <string name="activity_goal_minutes">active min a week</string>

@@ -26,6 +26,7 @@ class AlertReceiver : BroadcastReceiver() {
         }
         val id = intent.getLongExtra("id", -1L)
         if (id < 0) return
+        Snooze.clear(context, id)
         val entry = CalendarStore(context).getAll().firstOrNull { it.id == id } ?: return
         if (entry.isTask && entry.done) return
         when (entry.alertStyle) {

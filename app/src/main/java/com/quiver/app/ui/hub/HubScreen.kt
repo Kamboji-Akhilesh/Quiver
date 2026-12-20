@@ -798,7 +798,8 @@ private fun TileSummary(app: AppKey, ac: Accent, monitoring: Boolean, trashCount
                 Stat("%,d".format(steps), tr(R.string.hub_tile_steps_x, (steps * 100 / Steps.goal(context)).toInt()))
             } else {
                 val weekKm by remember { MoveDatabase.get(context).dao().distanceSince(startOfWeekMillis()) }.collectAsState(0.0)
-                Stat("%.1f".format(weekKm / 1000), tr(R.string.hub_km_this_week))
+                val liveM = com.quiver.app.move.MoveRecorder.live.collectAsState().value?.distanceM ?: 0.0
+                Stat("%.1f".format((weekKm + liveM) / 1000), tr(R.string.hub_km_this_week))
             }
         }
         AppKey.Hub -> Unit
