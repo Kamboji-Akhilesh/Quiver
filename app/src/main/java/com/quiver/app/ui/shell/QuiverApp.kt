@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import com.quiver.app.ui.locale.tr
+import com.quiver.app.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +58,8 @@ import com.quiver.app.ui.theme.QuiverTheme
 fun QuiverApp(
     command: ShellCommand? = null,
     onCommandConsumed: () -> Unit = {},
+    updateReady: Boolean = false,
+    onInstallUpdate: () -> Unit = {},
     showOnboarding: Boolean = false,
     onOnboarded: () -> Unit = {},
 ) {
@@ -139,6 +149,17 @@ fun QuiverApp(
             var gateClosed by remember(state.app) { mutableStateOf(false) }
             if (!onboarding && !gateClosed && !state.settingsOpen) {
                 PermissionGate(state.app) { gateClosed = true }
+            }
+
+            // A Play update finished downloading: one tap installs it and restarts.
+            if (updateReady && !onboarding) {
+                Text(
+                    tr(R.string.update_ready),
+                    color = accent.on, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
+                        .clip(RoundedCornerShape(100.dp)).background(accent.a)
+                        .clickable(onClick = onInstallUpdate).padding(horizontal = 20.dp, vertical = 12.dp),
+                )
             }
 
             // Toast on top of everything

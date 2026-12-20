@@ -79,6 +79,8 @@
 
     <string name="snoozed_till">Snoozed till %1$s</string>
 
+    <string name="update_ready">Update ready · Tap to restart</string>
+
     <!-- Permissions (onboarding pages + mini-app re-ask) -->
     <string name="perm_allow">Allow</string>
     <string name="perm_not_now">Not now</string>
