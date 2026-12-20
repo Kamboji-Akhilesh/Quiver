@@ -1,9 +1,13 @@
 package com.quiver.app.calendar
 
 
+import android.Manifest
 import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import com.quiver.app.R
 import android.media.Ringtone
-import android.media.RingtoneManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +17,7 @@ import com.quiver.app.ai.tts.ReminderSpeaker
 import com.quiver.app.ai.tts.ReminderVoiceSettings
 import com.quiver.app.calendar.alert.AlertNotifier
 import com.quiver.app.calendar.alert.AlertScheduler
+import com.quiver.app.calendar.alert.AlertTune
 import com.quiver.app.calendar.data.AlertLead
 import com.quiver.app.calendar.data.AlertStyle
 import com.quiver.app.calendar.data.CalendarEntry
@@ -81,8 +86,7 @@ class EventCallActivity : ComponentActivity() {
 
     private fun startRinging() {
         runCatching {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ringtone = RingtoneManager.getRingtone(this, uri)?.apply {
+            ringtone = AlertTune.ringtone(this)?.apply {
                 isLooping = true
                 play()
             }
@@ -112,27 +116,49 @@ class EventCallActivity : ComponentActivity() {
     }
 
     private fun snooze(entry: CalendarEntry, minutes: Int) {
-        AlertScheduler.scheduleAt(this, entry.id, System.currentTimeMillis() + minutes * 60_000L)
+        AlertScheduler.snooze(this, entry.id, System.currentTimeMillis() + minutes * 60_000L)
         speaker.speak(ReminderScript.snoozeConfirm(minutes, lang.code), ReminderScript.effectiveLanguage(lang.code))
         finishCallDelayed()
     }
 
+    private var pendingVoiceEntry: CalendarEntry? = null
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val e = pendingVoiceEntry ?: return@registerForActivityResult
+        if (ok) listenForCommand(e) else tell(R.string.call_voice_needs_mic)
+    }
+
+    private fun tell(res: Int) = Toast.makeText(this, getString(res), Toast.LENGTH_LONG).show()
+
     /** Listens for a spoken command and reschedules / completes / dismisses. */
     private fun listenForCommand(entry: CalendarEntry) {
+        // The button used to do nothing when the mic permission was missing: the
+        // recogniser errored silently. Ask for it here, and say so if it can't run.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceEntry = entry
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (!voice.sttAvailable()) { tell(R.string.call_voice_unavailable); return }
         speaker.silence()
+        tell(R.string.call_listening)
         voice.startListening(
             lang,
             onPartial = {},
-            onResult = { text -> handleCommand(entry, text) },
-            onError = { speaker.speak(ReminderScript.didntCatch(lang.code), ReminderScript.effectiveLanguage(lang.code)) },
+            onResult = { text -> if (text.isBlank()) didntCatch() else handleCommand(entry, text) },
+            onError = { didntCatch() },
         )
+    }
+
+    private fun didntCatch() {
+        tell(R.string.call_didnt_catch)
+        speaker.speak(ReminderScript.didntCatch(lang.code), ReminderScript.effectiveLanguage(lang.code))
     }
 
     private fun handleCommand(entry: CalendarEntry, spoken: String) {
         val t = spoken.lowercase(Locale.getDefault())
         when {
             entry.isTask && (t.contains("done") || t.contains("complete") || t.contains("finish")) -> markDone(entry)
-            t.contains("dismiss") || t.contains("cancel") || t.contains("stop") || t.startsWith("no") -> finishCall()
+            t.contains("dismiss") || t.contains("cancel") || t.contains("stop") || t == "no" -> finishCall()
             else -> {
                 val mins = parseSnoozeMinutes(t)
                 if (mins != null) snooze(entry, mins)
@@ -145,9 +171,11 @@ class EventCallActivity : ComponentActivity() {
     private fun parseSnoozeMinutes(text: String): Int? {
         val num = Regex("(\\d+)").find(text)?.value?.toIntOrNull()
         return when {
-            text.contains("tomorrow") -> 24 * 60
-            text.contains("hour") -> (num ?: 1) * 60
-            text.contains("min") || (num != null && (text.contains("snooze") || text.contains("remind") || text.contains("reschedule"))) -> num ?: 10
+            text.contains("tomorrow") || text.contains("कल") -> 24 * 60
+            text.contains("hour") || text.contains("घंट") -> (num ?: 1) * 60
+            text.contains("half") || text.contains("आधा") -> 30
+            num != null -> num // "15 minutes", "in 15", "15 मिनट"
+            text.contains("min") -> 10
             else -> null
         }
     }

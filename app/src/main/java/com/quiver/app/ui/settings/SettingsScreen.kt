@@ -57,6 +57,7 @@ import com.quiver.app.ui.components.QvTopBar
 import com.quiver.app.ui.components.SectionLabel
 import com.quiver.app.ui.components.glass
 import com.quiver.app.ui.hub.BriefRow
+import com.quiver.app.calendar.alert.AlertTune
 import com.quiver.app.ui.hub.DataSection
 import com.quiver.app.ui.locale.tr
 import com.quiver.app.ui.shell.QuiverState
@@ -113,6 +114,38 @@ fun SettingsScreen(state: QuiverState) {
             }
 
             Spacer(Modifier.height(6.dp))
+            SectionLabel(tr(R.string.title_calendar))
+            Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
+                var tune by remember { mutableStateOf(AlertTune.title(context)) }
+                val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+                    // Only for call-style reminders in Quiver; the phone's own ringtone is untouched.
+                    if (r.resultCode == android.app.Activity.RESULT_OK) {
+                        AlertTune.set(context, androidx.core.content.IntentCompat.getParcelableExtra(r.data ?: Intent(), android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI, android.net.Uri::class.java))
+                        tune = AlertTune.title(context)
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable {
+                        pick.launch(
+                            Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_ALARM or android.media.RingtoneManager.TYPE_NOTIFICATION)
+                                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, AlertTune.uri(context))
+                                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, AlertTune.default())
+                                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, tr(R.string.settings_reminder_tune)),
+                        )
+                    }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr(R.string.settings_reminder_tune), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                        Text(tr(R.string.settings_reminder_tune_sub, tune), fontSize = 12.sp, color = colors.dim)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
             SectionLabel(tr(R.string.title_move))
             Column(Modifier.fillMaxWidth().glass(colors).padding(horizontal = 16.dp, vertical = 2.dp)) {
                 var voice by remember { mutableStateOf(MovePrefs(context).voiceSplits) }
@@ -140,6 +173,8 @@ fun SettingsScreen(state: QuiverState) {
                 com.quiver.app.ui.move.WeightRow()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
                 com.quiver.app.ui.move.ExploreGoalRow()
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                com.quiver.app.ui.move.ActivityGoalsRow()
             }
 
             Spacer(Modifier.height(6.dp))

@@ -22,7 +22,7 @@ class AlertActionReceiver : BroadcastReceiver() {
             }
             ACTION_SNOOZE_5 -> {
                 AlertNotifier.cancel(context, id)
-                AlertScheduler.scheduleAt(context, id, System.currentTimeMillis() + 5 * 60_000L)
+                AlertScheduler.snooze(context, id, System.currentTimeMillis() + 5 * 60_000L)
             }
         }
     }

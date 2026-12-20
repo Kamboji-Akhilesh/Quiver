@@ -7,8 +7,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import com.quiver.app.R
 import com.quiver.app.ui.theme.AppKey
 import com.quiver.app.widgets.openShellIntent
@@ -20,7 +18,7 @@ object AlertNotifier {
     private const val ALERT_CHANNEL = "calendar_alerts"
     // Bumped id so the new ring+vibrate channel settings take effect (channel
     // config is immutable once created under a given id).
-    private const val CALL_CHANNEL = "calendar_calls_v2"
+    private const val CALL_CHANNEL = "calendar_calls_v3"
     const val NOTIF_BASE = 2_000_000
 
     fun notificationId(entryId: Long): Int = NOTIF_BASE + entryId.toInt()
@@ -125,14 +123,10 @@ object AlertNotifier {
         // its own looping ringtone instead.
         nm.createNotificationChannel(
             NotificationChannel(CALL_CHANNEL, tr(R.string.alert_calendar_calls), NotificationManager.IMPORTANCE_HIGH).apply {
-                val ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                setSound(
-                    ring,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
+                // Alarm stream + alarm tone: rings in silent mode and isn't the caller ringtone.
+                // (Channel sound is fixed once created, so this is the default tune; the
+                // call screen plays the user's chosen one.)
+                setSound(AlertTune.default(), AlertTune.attrs)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 600, 500, 600, 500, 600)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC

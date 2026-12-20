@@ -1,5 +1,6 @@
 package com.quiver.app.ui.move
 
+import com.quiver.app.move.steps.Steps
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -82,6 +83,24 @@ fun ExploreGoalRow() {
                 }
             }
         }
+    }
+}
+
+/** Daily step goal and weekly active-minutes target (moved here from the Activity screen). */
+@Composable
+fun ActivityGoalsRow() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var steps by remember { mutableStateOf(Steps.goal(context)) }
+    var minutes by remember { mutableStateOf(Steps.weeklyMinutes(context)) }
+    SettingRow(tr(R.string.activity_goals), tr(R.string.activity_goals_x, "%,d".format(steps), minutes)) {
+        EditChip(tr(R.string.calendar_edit)) { open = true }
+    }
+    if (open) GoalsSheet(onDismiss = { open = false }) { s, m ->
+        Steps.setGoal(context, s)
+        Steps.setWeeklyMinutes(context, m)
+        steps = s; minutes = m
+        open = false
     }
 }
 

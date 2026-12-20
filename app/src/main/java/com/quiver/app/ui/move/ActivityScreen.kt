@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,8 +94,7 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
     val today = LocalDate.now()
     var span by remember { mutableStateOf(Span.Day) }
     var anchor by remember { mutableStateOf(today) }
-    var editGoals by remember { mutableStateOf(false) }
-    var goal by remember { mutableStateOf(Steps.goal(context)) }
+    val goal = Steps.goal(context) // edited in Settings
 
     val (from, to) = range(span, anchor)
     val hours by remember(from, to) { MoveDatabase.get(context).steps().between(from.toString(), to.toString()) }.collectAsState(emptyList())
@@ -157,7 +157,7 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text(
                 tr(R.string.activity_goals_x, "%,d".format(goal), Steps.weeklyMinutes(context)),
-                fontSize = 12.sp, color = colors.dim, modifier = Modifier.padding(start = 2.dp).clickable { editGoals = true },
+                fontSize = 12.sp, color = colors.dim, modifier = Modifier.padding(start = 2.dp),
             )
 
             Spacer(Modifier.height(16.dp))
@@ -168,13 +168,6 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 inSpan.forEach { m -> TimelineRow(m) { onOpen(m.id) } }
             }
         }
-    }
-
-    if (editGoals) GoalsSheet(onDismiss = { editGoals = false }) { steps, minutes ->
-        Steps.setGoal(context, steps)
-        Steps.setWeeklyMinutes(context, minutes)
-        goal = steps
-        editGoals = false
     }
 }
 
@@ -212,7 +205,8 @@ private fun BarChart(values: List<Long>, labels: List<String>, goal: Long?, colo
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 28.dp)) {
-            labels.forEach { Text(it, Modifier.weight(1f), fontSize = 10.sp, color = colors.faint, maxLines = 1) }
+            // Each label owns one narrow slot (30 in a month), so let it spill sideways instead of wrapping ("11" -> "1","1").
+            labels.forEach { Text(it, Modifier.weight(1f).wrapContentWidth(Alignment.Start, unbounded = true), fontSize = 10.sp, color = colors.faint, maxLines = 1, softWrap = false) }
         }
     }
 }

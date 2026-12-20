@@ -53,7 +53,9 @@ import com.quiver.app.R
 import com.quiver.app.ai.AiModel
 import com.quiver.app.ui.components.Aurora
 import com.quiver.app.ui.theme.Accents
+import com.quiver.app.ui.theme.AppKey
 import com.quiver.app.ui.theme.Display
+import com.quiver.app.ui.theme.titleRes
 import com.quiver.app.ui.theme.Quiver
 
 // The brand colours follow the theme: Glass keeps purple→cyan, flat themes use their accent.
@@ -72,22 +74,13 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
     val context = LocalContext.current
     var page by remember { mutableIntStateOf(0) }
 
-    // Notifications make alerts/cleanup work; media read powers the screenshot
-    // tools. Both exist as runtime prompts only on Android 13+.
-    val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_MEDIA_IMAGES)
-    } else {
-        emptyArray()
-    }
-    fun allGranted() = needed.all {
-        ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    }
-    var granted by remember { mutableStateOf(allGranted()) }
-    // Advance whatever the answer — the point is context, not nagging.
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        granted = allGranted()
-        page = 2
-    }
+    // Intro → one page per mini-app that needs something (each permission is asked
+    // right there, with its reason) → the AI offer. Nothing else asks for permissions.
+    // Only what still needs the user's consent (already-granted and not-applicable ones stay out), and
+    // apps with nothing to ask get no page. Fixed at start so a row ticks over instead of vanishing.
+    val toAsk = remember { PermApps.map { missingFor(context, it) }.filter { it.isNotEmpty() } }
+    val apps = remember { PermApps.filter { missingFor(context, it).isNotEmpty() } }
+    val last = apps.size + 1
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         Aurora(Accents.Hub)
@@ -96,7 +89,7 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (page < 2) {
+                if (page < last) {
                     Text(
                         stringResource(R.string.onboarding_skip), color = colors.dim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(100.dp))
@@ -107,17 +100,26 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
             Spacer(Modifier.weight(1f))
 
             AnimatedContent(page, label = "onboarding") { p ->
-                when (p) {
-                    0 -> Page(
+                when {
+                    p == 0 -> Page(
                         icon = null,
                         title = stringResource(R.string.onboarding_p1_title),
                         body = stringResource(R.string.onboarding_p1_body),
                     )
-                    1 -> Page(
-                        icon = Icons.Outlined.Notifications,
-                        title = stringResource(R.string.onboarding_p2_title),
-                        body = stringResource(R.string.onboarding_p2_body),
-                    )
+                    p < last -> {
+                        val app = apps[p - 1]
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Page(
+                                icon = null,
+                                title = stringResource(app.titleRes),
+                                body = stringResource(permBlurb(app)),
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                toAsk[p - 1].forEach { PermRow(it) }
+                            }
+                        }
+                    }
                     else -> Page(
                         icon = Icons.Filled.AutoAwesome,
                         title = stringResource(R.string.onboarding_p3_title),
@@ -131,7 +133,7 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
 
             // page dots
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                repeat(3) { i ->
+                repeat(last + 1) { i ->
                     Box(
                         Modifier.size(if (i == page) 22.dp else 7.dp, 7.dp)
                             .clip(RoundedCornerShape(100.dp))
@@ -141,24 +143,25 @@ fun OnboardingOverlay(onFinish: (openAi: Boolean) -> Unit) {
             }
             Spacer(Modifier.height(24.dp))
 
-            when (page) {
-                0 -> PrimaryButton(stringResource(R.string.onboarding_continue)) { page = 1 }
-                1 -> {
-                    val ready = granted || needed.isEmpty()
-                    PrimaryButton(stringResource(if (ready) R.string.onboarding_continue else R.string.onboarding_allow_notifications)) {
-                        if (ready) page = 2 else permissions.launch(needed)
-                    }
-                    GhostButton(stringResource(R.string.onboarding_not_now)) { page = 2 }
-                }
-                else -> if (AiModel.canDownload) {
-                    PrimaryButton(stringResource(R.string.onboarding_install_ai)) { onFinish(true) }
-                    GhostButton(stringResource(R.string.onboarding_maybe_later)) { onFinish(false) }
-                } else {
-                    PrimaryButton(stringResource(R.string.onboarding_get_started)) { onFinish(false) }
-                }
+            if (page < last) {
+                PrimaryButton(stringResource(R.string.onboarding_continue)) { page++ }
+            } else if (AiModel.canDownload) {
+                PrimaryButton(stringResource(R.string.onboarding_install_ai)) { onFinish(true) }
+                GhostButton(stringResource(R.string.onboarding_maybe_later)) { onFinish(false) }
+            } else {
+                PrimaryButton(stringResource(R.string.onboarding_get_started)) { onFinish(false) }
             }
         }
     }
+}
+
+fun permBlurb(app: AppKey): Int = when (app) {
+    AppKey.Calendar -> R.string.perm_page_calendar
+    AppKey.Move -> R.string.perm_page_move
+    AppKey.Screenshots -> R.string.perm_page_screenshots
+    AppKey.Expenses -> R.string.perm_page_expenses
+    AppKey.Focus -> R.string.perm_page_focus
+    else -> R.string.perm_page_currency
 }
 
 @Composable
