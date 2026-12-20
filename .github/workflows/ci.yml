@@ -1,0 +1,64 @@
+name: CI
+
+# Checks only. Pull requests (and pushes to other branches) never produce a
+# release, a tag or a version number — that happens in release.yml, on merge.
+on:
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same PR makes the running check pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Pinned: `ubuntu-latest` moves on GitHub's schedule and can break the SDK setup.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Unit tests
+        run: ./gradlew testFullDebugUnitTest testPlayDebugUnitTest --no-daemon --stacktrace
+
+      - name: Validate training dataset
+        run: |
+          python3 training/generate_dataset.py
+          python3 training/validate_dataset.py
+
+      - name: Lint (both editions)
+        run: ./gradlew lintFullDebug lintPlayDebug --no-daemon --stacktrace
+
+      - name: Compile both editions
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+  release-label:
+    # Tells the author which release this PR will make once merged.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    steps:
+      - env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          case " $LABELS " in
+            *" release:major "*|*" release:minor "*|*" release:patch "*|*" release:none "*)
+              echo "::notice::Release type: $(echo "$LABELS" | tr ' ' '\n' | grep '^release:' | head -1)";;
+            *) echo "::warning::No release:* label. Merging will publish a patch release. Add release:major, release:minor or release:none to change that.";;
+          esac

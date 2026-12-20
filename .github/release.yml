@@ -1,0 +1,11 @@
+# Groups the auto-generated GitHub Release notes by the PR's release label.
+changelog:
+  categories:
+    - title: "Big changes"
+      labels: ["release:major"]
+    - title: "New features"
+      labels: ["release:minor"]
+    - title: "Fixes and improvements"
+      labels: ["release:patch"]
+    - title: "Other"
+      labels: ["*"]
