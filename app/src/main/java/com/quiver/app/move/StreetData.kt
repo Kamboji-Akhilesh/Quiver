@@ -72,12 +72,12 @@ object StreetData {
     /** The neighbourhood or village the square is in, or null. */
     @Suppress("DEPRECATION")
     suspend fun name(context: Context, area: Area): String? = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences("street_names", Context.MODE_PRIVATE)
-        val key = "${area.y}_${area.x}"
-        prefs.getString(key, null) ?: runCatching {
+        // Kept out of Android's backup (unlike preferences): the names say where someone has been.
+        val file = File(context.noBackupFilesDir, "street_names/${area.y}_${area.x}")
+        runCatching { file.readText() }.getOrNull() ?: runCatching {
             Geocoder(context).getFromLocation(area.centre.lat, area.centre.lon, 1)?.firstOrNull()
                 ?.let { it.subLocality ?: it.locality ?: it.subAdminArea }
-        }.getOrNull()?.also { prefs.edit().putString(key, it).apply() }
+        }.getOrNull()?.also { runCatching { file.parentFile?.mkdirs(); file.writeText(it) } }
     }
 
     /** Everything covered by every recorded activity. */
