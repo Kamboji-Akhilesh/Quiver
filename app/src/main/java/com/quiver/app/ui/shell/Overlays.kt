@@ -231,7 +231,7 @@ fun SearchOverlay(state: QuiverState) {
             if (query.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val total = shots.size + notes.size + filtered.size + 1
                 Pill(tr(R.string.search_filter_all) + " · $total", filter == "all", Accents.Hub, { filter = "all" })
-                Pill(tr(R.string.title_screenshots), filter == "shots", Accents.Hub, { filter = "shots" })
+                if (Edition.full) Pill(tr(R.string.title_screenshots), filter == "shots", Accents.Hub, { filter = "shots" })
                 Pill(tr(R.string.title_notes), filter == "notes", Accents.Hub, { filter = "notes" })
                 Pill(tr(R.string.shell_actions), filter == "actions", Accents.Hub, { filter = "actions" })
             }

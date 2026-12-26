@@ -34,7 +34,7 @@ Optional. Writes the user's Move activities (distance, steps, calories, route, e
 Standard: reminders and recording notification; reading a heart-rate monitor the user connects; rescheduling alarms after reboot; keeping the CPU awake during recording.
 
 ## Data safety form answers
-- Does the app collect or share user data? **Collect: no. Share: no.** Data stays on the device. (Quiver has no server. Third-party services listed in the privacy policy receive only map tile coordinates, currency codes, or a search query the user asks for. Say "No" to collection because nothing is transmitted to the developer; if the review disagrees, declare Approximate location and Search queries as "processed ephemerally, not collected".)
+- Does the app collect or share user data? **Yes, one item: Approximate location**, because Move's Explore feature sends the corners of ~2 km map squares to OpenStreetMap's street server and a square's centre to the device's place-name service. Declare it as: collected, **processed ephemerally**, **optional** (off until the user turns it on), purpose **App functionality**; not used for ads or analytics. Quiver has no server of its own. Map tile coordinates, currency codes and a search the user asks for are otherwise the only things sent.
 - Is data encrypted in transit? Yes (HTTPS).
 - Can users request deletion? Yes: delete inside the app or uninstall; there is no server copy.
 - Backups: Android Auto Backup is on (user's own Google account). Mention in the privacy policy (done).

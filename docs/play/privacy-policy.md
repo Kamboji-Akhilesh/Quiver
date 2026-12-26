@@ -1,6 +1,6 @@
 # Quiver privacy policy
 
-_Last updated: 19 December 2026_
+_Last updated: 26 December 2026_
 
 Quiver is a set of small tools (Calendar, Notes, Move, Currency, and in the full edition Expenses, Focus and Screenshots) that run on your phone. This policy says what it does with your information.
 
@@ -18,16 +18,19 @@ Quiver contacts these services only when the feature that needs them is used. No
 | Feature | Service | What is sent |
 |---|---|---|
 | Currency rates | frankfurter.app | The currency codes you ask about |
-| Move maps | ArcGIS map tiles (Esri) | The map area being drawn, as tile coordinates, plus your device's IP address |
+| Move maps and replay videos | ArcGIS map tiles (Esri), or OpenStreetMap tiles when place names are on | The map area being drawn, as tile coordinates, plus your device's IP address |
+| Move "Explore" and new-street suggestions (off until you turn it on) | OpenStreetMap street data (overpass-api.de) | The corners of the map squares (about 2 km across) you have been in, plus your IP address |
+| Area names in "Explore" | Your phone's place-name service (usually Google) | The centre point of each of those squares |
 | Move 3D terrain | Amazon S3 elevation tiles | The map area being drawn, plus your IP address |
 | "Search the web" in Quiver AI | DuckDuckGo | The words of your search, only when you ask Quiver AI to search |
 
 These services see your IP address as any website does and handle it under their own policies.
 
 ## Permissions and why Quiver asks
-- **Location** (including while recording an activity): to record routes, distance and pace in Move. Used only while you record, and never uploaded.
+- **Location** (including while recording an activity): to record routes, distance and pace in Move. Used only while you record. Your route is never uploaded; only the map areas listed above are requested.
 - **Physical activity**: to count steps and recognise walks, runs and rides.
 - **Microphone**: for voice input to Quiver AI and notes. Speech is handled by your phone's speech recogniser.
+- **Audio output**: Move checks whether earphones are connected, and speaks alerts only then. Nothing is recorded or sent.
 - **Notifications, exact alarms, full-screen alerts**: to ring or show your calendar reminders and task alerts on time.
 - **Health Connect (write)**: only if you turn it on, to save your Move activities to Health Connect.
 - **Run in background**: to keep recording an activity when the screen is off.

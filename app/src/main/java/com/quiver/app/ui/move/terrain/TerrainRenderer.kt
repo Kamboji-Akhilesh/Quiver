@@ -31,11 +31,12 @@ class TerrainRenderer(
     private val h: Int,
     /** Straight down on the whole route (a shaded-relief map) instead of the chase camera. */
     private val topDown: Boolean = false,
+    /** The readout and elevation profile drawn into the picture: for videos; on screen the replay dock does it. */
+    private val hud: Boolean = true,
     /** "1.20 km · 6:40" for a fraction of the route (from the replay, so it matches the map). */
     private val label: (Float) -> String,
 ) {
     private val n1 = s.n + 1
-    private val cell = s.side / s.n
     private val tex = s.texture(dark)
     private val texPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = BitmapShader(tex, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
     private val sky = Paint().apply {
@@ -48,10 +49,10 @@ class TerrainRenderer(
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); color = 0xFFFFFFFF.toInt() }
 
     // Per-vertex data that never changes (texture position) and per-frame scratch space.
-    private val tu = FloatArray(n1 * n1) { (it % n1) * cell / s.side * tex.width }
-    private val tv = FloatArray(n1 * n1) { (1f - (it / n1) * cell / s.side) * tex.height }
-    private val wx = FloatArray(n1 * n1) { -s.half + (it % n1) * cell }
-    private val wy = FloatArray(n1 * n1) { -s.half + (it / n1) * cell }
+    private val tu = FloatArray(n1 * n1) { (it % n1).toFloat() / s.n * tex.width }
+    private val tv = FloatArray(n1 * n1) { (1f - (it / n1).toFloat() / s.n) * tex.height }
+    private val wx = FloatArray(n1 * n1) { s.axis[it % n1] }
+    private val wy = FloatArray(n1 * n1) { s.axis[it / n1] }
     private val wz = FloatArray(n1 * n1) { s.vz[it] * EXAGGERATION }
     private val sx = FloatArray(n1 * n1)
     private val sy = FloatArray(n1 * n1)
@@ -99,7 +100,7 @@ class TerrainRenderer(
         if (len > 1f) { fx = dx / len; fy = dy / len }
 
         // Chase camera behind and above, looking a little ahead of the head; never inside a hill.
-        val base = (s.total / 6f).coerceIn(450f, 2_200f)
+        val base = chaseBase(s.total)
         val back = base * 1.35f
         val look = base * 1.0f
         val cx: Float; val cy: Float; val cz: Float
@@ -128,7 +129,7 @@ class TerrainRenderer(
             ux = ry * vz; uy = -rx * vz; uz = rx * vy - ry * vx
         }
         val near = 15f
-        val far = if (topDown) Float.MAX_VALUE else base * 16f
+        val far = if (topDown) Float.MAX_VALUE else base * VIEW
 
         val ox = w / 2f
         val oy = h * 0.5f
@@ -186,7 +187,7 @@ class TerrainRenderer(
         if (m > 0) c.drawVertices(Canvas.VertexMode.TRIANGLES, o, verts, 0, texs, 0, colors, 0, null, 0, 0, texPaint)
 
         drawRoute(c, d, head, cx, cy, cz, vx, vy, vz, rx, ry, ux, uy, uz, focal, near, ox, oy)
-        drawHud(c, p, head)
+        if (hud) drawHud(c, p, head)
     }
 
     private fun drawRoute(

@@ -33,7 +33,7 @@ fun TerrainReplayView(scene: TerrainScene, replay: ReplayState, dark: Boolean, a
         val w = 540
         val h = (w * constraints.maxHeight.toFloat() / constraints.maxWidth).toInt().coerceAtLeast(2)
         val renderer = remember(scene, dark, w, h) {
-            TerrainRenderer(scene, dark, accent.toArgb(), w, h) { f -> replay.label(replay.indexAt(f)) }
+            TerrainRenderer(scene, dark, accent.toArgb(), w, h, hud = false) { f -> replay.label(replay.indexAt(f)) }
         }
         val buffers = remember(w, h) { Array(2) { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) } }
         var frame by remember { mutableStateOf<ImageBitmap?>(null) }

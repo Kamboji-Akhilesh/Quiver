@@ -55,7 +55,10 @@ class ReplayState(val track: List<Fix>, val prs: List<BestEfforts.Pr>) {
     private val mt = DoubleArray(track.size).also { m ->
         for (i in 1 until track.size) {
             val dt = (track[i].t - track[i - 1].t) / 1000.0
-            m[i] = m[i - 1] + (if (dt > 10) 2.0 else dt.coerceAtLeast(0.0))
+            // A long gap is a stop only if little ground was covered: track points are ~20 m apart,
+            // so at walking pace ordinary ones are already more than 10 s apart.
+            val stopped = dt > 10 && (dist[i] - dist[i - 1]) / dt < 0.3
+            m[i] = m[i - 1] + (if (stopped) 2.0 else dt.coerceAtLeast(0.0))
         }
     }
 
@@ -94,6 +97,17 @@ class ReplayState(val track: List<Fix>, val prs: List<BestEfforts.Pr>) {
 
     /** Where the map should draw up to; null when not replaying. */
     val at: Float? get() = progress?.let { indexAt(it) }
+
+    /** Distance fraction reached at fix [i]. */
+    fun distFracOf(i: Int): Float = if (total > 0) (dist[i] / total).toFloat() else 0f
+
+    /** Jump to a fraction of the distance and hold there. */
+    fun seek(f: Float) {
+        playing = false
+        ended = false
+        banner = null
+        progress = f.coerceIn(0f, 1f)
+    }
 
     fun toggle() {
         if (!playing && progress == null) progress = 0f

@@ -1,5 +1,7 @@
 package com.quiver.app.ui.move
 
+import com.quiver.app.move.Streets
+import com.quiver.app.move.LL
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -25,21 +27,18 @@ import kotlin.math.cos
 
 /**
  * Share pictures of an activity, drawn on the phone: the trail alone (no
- * roads) on a dark card sized for stories, or as a transparent sticker to lay
- * over a photo; optionally with the stats. Handed to other apps through the
+ * roads) on a dark card sized for stories, optionally with the stats. Handed to other apps through the
  * system share sheet, so WhatsApp, Instagram stories and the rest all work.
  */
 object ShareImage {
     private const val W = 1080
     private const val H = 1920
 
-    /** The trail on a story-sized card ([sticker]: transparent, trail and stats only). */
-    fun trail(context: Context, move: MoveEntity, track: List<Fix>, accent: Int, sticker: Boolean, stats: Boolean): Bitmap {
+    /** The trail on a story-sized card. */
+    fun trail(context: Context, move: MoveEntity, track: List<Fix>, accent: Int, stats: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        if (!sticker) {
-            c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, H.toFloat(), 0xFF16181C.toInt(), 0xFF0B0C0E.toInt(), Shader.TileMode.CLAMP) })
-        }
+        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, H.toFloat(), 0xFF16181C.toInt(), 0xFF0B0C0E.toInt(), Shader.TileMode.CLAMP) })
         // The trail fills the upper part, keeping its real shape.
         val box = if (stats) floatArrayOf(110f, 260f, W - 110f, 1250f) else floatArrayOf(110f, 360f, W - 110f, 1560f)
         val path = trailPath(track, box)
@@ -49,7 +48,6 @@ object ShareImage {
                 color = accent; alpha = 60
             }
             val line = Paint(glow).apply { strokeWidth = 16f; alpha = 255 }
-            if (sticker) c.drawPath(path.first, Paint(line).apply { color = 0x66000000; strokeWidth = 24f; setShadowLayer(12f, 0f, 3f, 0x66000000) })
             c.drawPath(path.first, glow)
             c.drawPath(path.first, line)
             val (sx, sy) = path.second
@@ -58,8 +56,8 @@ object ShareImage {
             c.drawCircle(ex, ey, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
             c.drawCircle(ex, ey, 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
         }
-        if (stats) drawStats(context, c, move, accent, shadow = sticker)
-        drawMark(context, c, shadow = sticker)
+        if (stats) drawStats(context, c, move, accent, shadow = false)
+        drawMark(context, c, shadow = false)
         return bmp
     }
 
@@ -121,6 +119,30 @@ object ShareImage {
     }
 
     /** Saves [bmp] for sharing and opens the share sheet. */
+    /** The area's streets, the walked ones lit, with how much is done. No map tiles: only the lines. */
+    fun explored(context: Context, coverage: Streets.Coverage, area: String, accent: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(0xFF0F1012.toInt())
+        val p = coverage.pieces
+        val minLat = p.minOf { it.a.lat }; val maxLat = p.maxOf { it.a.lat }
+        val minLon = p.minOf { it.a.lon }; val maxLon = p.maxOf { it.a.lon }
+        val k = cos(Math.toRadians(minLat))
+        val scale = minOf((W - 160f) / ((maxLon - minLon) * k).coerceAtLeast(1e-6), 1200f / (maxLat - minLat).coerceAtLeast(1e-6))
+        val left = (W - (maxLon - minLon) * k * scale) / 2
+        fun x(q: LL) = (left + (q.lon - minLon) * k * scale).toFloat()
+        fun y(q: LL) = (140 + (maxLat - q.lat) * scale).toFloat()
+        val walked = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = 7f; strokeCap = Paint.Cap.ROUND }
+        val rest = Paint(walked).apply { color = 0x40FFFFFF; strokeWidth = 3f }
+        p.forEach { c.drawLine(x(it.a), y(it.a), x(it.b), y(it.b), if (it.walked) walked else rest) }
+        val percent = "%.1f%%".format(coverage.percent)
+        text(c, percent, 80f, 1540f, 150f, font(context, R.font.jetbrains_mono_bold), accent)
+        text(c, tr(R.string.explore_share_line_x, area), 80f, 1620f, 44f, font(context, R.font.inter_medium), Color.WHITE)
+        text(c, "© OpenStreetMap contributors", 80f, 1840f, 26f, font(context, R.font.inter_medium), 0x99FFFFFF.toInt())
+        drawMark(context, c, shadow = false)
+        return bmp
+    }
+
     fun share(context: Context, bmp: Bitmap, name: String) {
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
         val file = File(dir, "$name.png")
