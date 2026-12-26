@@ -1,5 +1,6 @@
 package com.quiver.app.ui.hub
 
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import com.quiver.app.Edition
 import androidx.compose.material.icons.outlined.GridView
 import android.net.Uri
@@ -330,7 +331,8 @@ fun HubScreen(state: QuiverState) {
         Spacer(Modifier.height(22.dp))
         SectionLabel(stringResource(R.string.section_recent))
         Spacer(Modifier.height(4.dp))
-        val activity = buildHubActivity(trash, entries, noteList)
+        val moves by remember { MoveDatabase.get(context).dao().finished() }.collectAsState(emptyList())
+        val activity = buildHubActivity(trash, entries, noteList, moves)
         Column(Modifier.fillMaxWidth().glass(colors).padding(6.dp)) {
             if (activity.isEmpty()) {
                 Text(
@@ -405,7 +407,12 @@ private fun buildHubActivity(
     trash: List<com.quiver.app.screenshots.data.db.HistoryItem>,
     entries: List<com.quiver.app.calendar.data.CalendarEntry>,
     notes: List<com.quiver.app.notes.data.Note>,
+    moves: List<com.quiver.app.move.data.MoveEntity>,
 ): List<HubActivity> = buildList {
+    moves.sortedByDescending { it.startedAt }.take(3).forEach {
+        val what = "${com.quiver.app.move.MoveSummary.title(it.moveType, it.startedAt)} · ${com.quiver.app.move.MoveFormat.km(it.distanceM)}"
+        add(HubActivity(Icons.AutoMirrored.Outlined.DirectionsRun, what, AppKey.Move, it.startedAt))
+    }
     trash.take(3).forEach { add(HubActivity(Icons.Outlined.Image, tr(R.string.hub_trashed_x, it.fileName), AppKey.Screenshots, it.deletedAt)) }
     entries.sortedByDescending { it.createdAtMillis }.take(3).forEach {
         add(HubActivity(Icons.Outlined.CalendarMonth, tr(R.string.hub_added_x, it.title), AppKey.Calendar, it.createdAtMillis))

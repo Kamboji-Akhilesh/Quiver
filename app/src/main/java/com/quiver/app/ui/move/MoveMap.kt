@@ -1,5 +1,9 @@
 package com.quiver.app.ui.move
 
+import org.osmdroid.views.overlay.Overlay
+import org.osmdroid.views.Projection
+import com.quiver.app.move.Streets
+import com.quiver.app.move.StreetData
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Brush
 import kotlin.math.log2
@@ -72,11 +76,13 @@ fun MoveMap(
     guide: List<Pair<Double, Double>>? = null,
     /** Where the ghost (your best on [guide]) is now. */
     ghost: Pair<Double, Double>? = null,
+    /** How much of the route to show, 0–1, while it draws itself in. */
+    drawn: Float = 1f,
 ) {
     val context = LocalContext.current
     val showLabels = labels ?: remember { MovePrefs(context).mapLabels }
     // A different tile set is a different map view, so switching labels rebuilds it.
-    key(showLabels) { RouteMap(track, follow, accent, dark, modifier, paceColours, replayAt, showLabels, guide, ghost) }
+    key(showLabels) { RouteMap(track, follow, accent, dark, modifier, paceColours, replayAt, showLabels, guide, ghost, drawn) }
 }
 
 @Composable
@@ -91,6 +97,7 @@ private fun RouteMap(
     showLabels: Boolean,
     guide: List<Pair<Double, Double>>?,
     ghost: Pair<Double, Double>?,
+    drawn: Float,
 ) {
     val map = rememberOsmMap(dark, showLabels)
     val replaying = replayAt != null
@@ -181,7 +188,7 @@ private fun RouteMap(
                         m.tag = null
                     }
                     // A recording starts with no points: slice, which clamps, rather than subList.
-                    line.setPoints(points)
+                    line.setPoints(if (drawn < 1f) points.take((points.size * drawn).toInt()) else points)
                     dot.points = emptyList()
                     when {
                         points.isEmpty() && guide != null && guide.size > 1 && m.tag == null -> { m.tag = "fitted"; fit(m, guide.map { (lat, lon) -> GeoPoint(lat, lon) }) }
@@ -256,6 +263,42 @@ fun HeatMap(routes: List<List<Pair<Double, Double>>>, accent: Color, dark: Boole
                 val mid = GeoPoint(flat.map { it.latitude }.sorted()[flat.size / 2], flat.map { it.longitude }.sorted()[flat.size / 2])
                 fit(m, flat.filter { it.distanceToAsDouble(mid) < HOME_TURF_M }.ifEmpty { flat })
             }
+            m.invalidate()
+        }
+        Attribution(labels)
+    }
+}
+
+/** The streets of one area: walked ones lit in [accent], the rest faint. */
+@Composable
+fun StreetMap(pieces: List<Streets.Piece>, area: StreetData.Area, accent: Color, dark: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val labels = remember { MovePrefs(context).mapLabels }
+    val map = rememberOsmMap(dark, labels)
+    Box(modifier) {
+        AndroidView({ map }) { m ->
+            if (m.tag == pieces) return@AndroidView
+            m.tag = pieces
+            m.overlays.clear()
+            m.overlays += object : Overlay() {
+                private val walked = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; strokeWidth = 9f; strokeCap = Paint.Cap.ROUND; color = accent.toArgb()
+                }
+                private val unwalked = Paint(walked).apply { strokeWidth = 4f; color = if (dark) 0x66FFFFFF else 0x66000000 }
+                private val a = android.graphics.Point()
+                private val b = android.graphics.Point()
+
+                override fun draw(c: android.graphics.Canvas, pj: Projection) {
+                    pieces.forEach { p ->
+                        pj.toPixels(GeoPoint(p.a.lat, p.a.lon), a)
+                        pj.toPixels(GeoPoint(p.b.lat, p.b.lon), b)
+                        c.drawLine(a.x.toFloat(), a.y.toFloat(), b.x.toFloat(), b.y.toFloat(), if (p.walked) walked else unwalked)
+                    }
+                }
+            }
+            // Open on where you've been in this area, not its empty corners.
+            val mine = pieces.filter { it.walked }.map { GeoPoint(it.a.lat, it.a.lon) }
+            fit(m, mine.ifEmpty { listOf(GeoPoint(area.south, area.west), GeoPoint(area.north, area.east)) })
             m.invalidate()
         }
         Attribution(labels)
@@ -360,7 +403,7 @@ private fun routeLine(m: MapView, color: Int) = Polyline(m).apply {
  * (Settings › Show place names on maps): standard OpenStreetMap, dimmed for dark.
  * Both are keyless.
  */
-private fun quietTiles(dark: Boolean): OnlineTileSourceBase {
+internal fun quietTiles(dark: Boolean): OnlineTileSourceBase {
     val style = if (dark) "World_Dark_Gray_Base" else "World_Light_Gray_Base"
     return object : OnlineTileSourceBase(
         "esri-$style", 0, 16, 256, "",
@@ -377,7 +420,7 @@ private fun quietTiles(dark: Boolean): OnlineTileSourceBase {
  * Dark map: invert, then rotate hue 180° so water stays blue and parks green
  * (a plain invert turns water orange). Slightly dimmed to sit under the UI.
  */
-private val DARK_TILES = ColorMatrixColorFilter(
+internal val DARK_TILES = ColorMatrixColorFilter(
     floatArrayOf(
         0.488f, -1.216f, -0.122f, 0f, 217f,
         -0.362f, -0.366f, -0.122f, 0f, 217f,

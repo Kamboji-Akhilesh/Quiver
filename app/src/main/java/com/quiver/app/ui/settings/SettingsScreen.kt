@@ -154,6 +154,12 @@ fun SettingsScreen(state: QuiverState) {
                     MovePrefs(context).voiceSplits = voice
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                var alerts by remember { mutableStateOf(MovePrefs(context).voiceAlerts) }
+                SwitchRow(tr(R.string.explore_voice), tr(R.string.explore_voice_sub), alerts) {
+                    alerts = !alerts
+                    MovePrefs(context).voiceAlerts = alerts
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
                 var auto by remember { mutableStateOf(MovePrefs(context).autoPause) }
                 SwitchRow(tr(R.string.settings_auto_pause), tr(R.string.settings_auto_pause_sub), auto) {
                     auto = !auto

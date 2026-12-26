@@ -13,8 +13,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Arrays
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -60,7 +62,7 @@ class Dem private constructor(
 
         /** Null if any tile can't be had (offline and not cached yet). */
         suspend fun load(ctx: Context, south: Double, north: Double, west: Double, east: Double): Dem? = withContext(Dispatchers.IO) {
-            // Finest zoom (up to 13, ~19 m/px) that still needs at most 20 tiles.
+            // Finest zoom (up to 13, ~19 m/px) that still needs at most 36 tiles.
             var z = 13
             var box: IntArray
             while (true) {
@@ -68,7 +70,7 @@ class Dem private constructor(
                     lonToTile(west, z).toInt(), latToTile(north, z).toInt(),
                     lonToTile(east, z).toInt(), latToTile(south, z).toInt(),
                 )
-                if ((box[2] - box[0] + 1) * (box[3] - box[1] + 1) <= 20 || z <= 6) break
+                if ((box[2] - box[0] + 1) * (box[3] - box[1] + 1) <= 36 || z <= 6) break
                 z--
             }
             val tw = box[2] - box[0] + 1
@@ -115,9 +117,27 @@ class Dem private constructor(
     }
 }
 
+/** How far back the chase camera's numbers are scaled from: longer routes are flown from higher up. */
+fun chaseBase(routeMetres: Float) = (routeMetres / 6f).coerceIn(450f, 2_200f)
+
+/** The camera sees this many [chaseBase]s ahead, fading into the sky at the end. */
+const val VIEW = 8f
+
+/**
+ * Side of the terrain square: the route plus, on every side, as far as the chase camera can see
+ * from any point on it, so the land never ends in view.
+ */
+fun terrainSide(span: Float, routeMetres: Float) = span + 2 * max(span * 0.4f, chaseBase(routeMetres) * (VIEW - 1))
+
+/**
+ * Where grid position [t] (-1..1) lies on the ground. Cells are small around the middle, where
+ * the route is, and stretch towards the edges, which are only ever seen from far off.
+ */
+fun warp(t: Float, half: Float) = half * t * (0.35f + 0.65f * t * t)
+
 /**
  * Everything the 3D replay needs, in local metres (x east, y north, z up) around the route's
- * centre: a square height grid with room for the hills either side, a shaded-relief texture, and
+ * centre: a square height grid reaching to the horizon (spacing from [warp]), a shaded-relief texture, and
  * the route lying on the terrain.
  */
 class TerrainScene(
@@ -142,15 +162,17 @@ class TerrainScene(
     val total: Float get() = rd.last()
     val half: Float get() = side / 2
 
+    /** Metres east (column) or north (row) of each grid line. */
+    val axis = FloatArray(n + 1) { warp(2f * it / n - 1, side / 2) }
+
+    private fun cellOf(v: Float) = Arrays.binarySearch(axis, v).let { if (it >= 0) it else -it - 2 }.coerceIn(0, n - 1)
+
     /** Terrain height under a point (clamped to the square). */
     fun ground(x: Float, y: Float): Float {
-        val cell = side / n
-        val fx = ((x + half) / cell).coerceIn(0f, n - 0.001f)
-        val fy = ((y + half) / cell).coerceIn(0f, n - 0.001f)
-        val i = fx.toInt()
-        val j = fy.toInt()
-        val a = fx - i
-        val b = fy - j
+        val i = cellOf(x)
+        val j = cellOf(y)
+        val a = ((x - axis[i]) / (axis[i + 1] - axis[i])).coerceIn(0f, 1f)
+        val b = ((y - axis[j]) / (axis[j + 1] - axis[j])).coerceIn(0f, 1f)
         val k = j * (n + 1) + i
         return (vz[k] * (1 - a) + vz[k + 1] * a) * (1 - b) + (vz[k + n + 1] * (1 - a) + vz[k + n + 2] * a) * b
     }
@@ -175,7 +197,7 @@ class TerrainScene(
     }
 
     companion object {
-        private const val N = 96
+        private const val N = 128
         private const val TEX = 512
         private val LIGHT = intArrayOf(0xB9CDB0.toInt(), 0xD9DDBF.toInt(), 0xE6D9B5.toInt(), 0xCDB79A.toInt(), 0xF2F0EC.toInt())
         private val DARK = intArrayOf(0x24414A, 0x3F6568, 0x8A9578, 0xC4BDA0, 0xF1F1EA)
@@ -189,7 +211,9 @@ class TerrainScene(
             val mx = 111_320.0 * cos(Math.toRadians(lat0))
             val span = max((track.maxOf { it.lon } - track.minOf { it.lon }) * mx, (track.maxOf { it.lat } - track.minOf { it.lat }) * 110_574.0).toFloat()
             if (span > 80_000f) return
-            val side = span + 2 * max(span * 0.4f, 700f)
+            var metres = 0.0
+            for (i in 1 until track.size) metres += hypot((track[i].lon - track[i - 1].lon) * mx, (track[i].lat - track[i - 1].lat) * 110_574.0)
+            val side = terrainSide(span, metres.toFloat())
             val halfLat = side / 2 / 110_574.0 * 1.03
             val halfLon = side / 2 / mx * 1.03
             Dem.load(ctx, lat0 - halfLat, lat0 + halfLat, lon0 - halfLon, lon0 + halfLon)
@@ -211,8 +235,7 @@ class TerrainScene(
             val span = max(xs.max() - xs.min(), ys.max() - ys.min())
             // A stray GPS fix far away (or a cross-country trip) would make a meaningless scene: use the flat flyover.
             if (span > 80_000f) return null
-            // Hills either side of the route: a third of its size, at least 700 m.
-            val side = span + 2 * max(span * 0.4f, 700f)
+            val side = terrainSide(span, (1 until pts.size).sumOf { hypot((xs[it] - xs[it - 1]).toDouble(), (ys[it] - ys[it - 1]).toDouble()) }.toFloat())
             val halfLat = side / 2 / my * 1.03
             val halfLon = side / 2 / mx * 1.03
             val dem = Dem.load(ctx, lat0 - halfLat, lat0 + halfLat, lon0 - halfLon, lon0 + halfLon) ?: run { android.util.Log.w("Terrain", "elevation tiles unavailable"); return null }
@@ -222,21 +245,27 @@ class TerrainScene(
         private fun build(dem: Dem, side: Float, lat0: Double, lon0: Double, mx: Double, my: Double, pts: List<Fix>, xs: List<Float>, ys: List<Float>, rl: FloatArray): TerrainScene {
             fun elev(x: Float, y: Float) = dem.at(lat0 + y / my, lon0 + x / mx)
             val half = side / 2
-            val cell = side / N
             val vz = FloatArray((N + 1) * (N + 1))
-            for (j in 0..N) for (i in 0..N) vz[j * (N + 1) + i] = elev(-half + i * cell, -half + j * cell)
-            val lo = vz.min()
-            val hi = vz.max()
+            val axis = FloatArray(N + 1) { warp(2f * it / N - 1, half) }
+            for (j in 0..N) for (i in 0..N) vz[j * (N + 1) + i] = elev(axis[i], axis[j])
+            // Colour range from around the route, so a far-off mountain doesn't wash out the local hills.
+            val inner = N / 6..N - N / 6
+            val lo = inner.minOf { j -> inner.minOf { i -> vz[j * (N + 1) + i] } }
+            val hi = inner.maxOf { j -> inner.maxOf { i -> vz[j * (N + 1) + i] } }
 
             // Shaded relief: sun from the north-west, 45° up, slopes drawn a little steeper than real.
             val shade = FloatArray(TEX * TEX)
             val tint = FloatArray(TEX * TEX)
-            val px = side / TEX
+            // The texture is warped like the grid, so it too is sharpest around the route.
+            val at = FloatArray(TEX) { warp(2f * (it + 0.5f) / TEX - 1, half) }
+            val step = FloatArray(TEX) { (warp(2f * (it + 1.5f) / TEX - 1, half) - warp(2f * (it - 0.5f) / TEX - 1, half)) / 2 }
             for (v in 0 until TEX) for (u in 0 until TEX) {
-                val x = -half + (u + 0.5f) * px
-                val y = half - (v + 0.5f) * px
-                val dzdx = (elev(x + px, y) - elev(x - px, y)) / (2 * px) * 2.5f
-                val dzdy = (elev(x, y + px) - elev(x, y - px)) / (2 * px) * 2.5f
+                val x = at[u]
+                val y = at[TEX - 1 - v]
+                val sx = step[u]
+                val sy = step[TEX - 1 - v]
+                val dzdx = (elev(x + sx, y) - elev(x - sx, y)) / (2 * sx) * 2.5f
+                val dzdy = (elev(x, y + sy) - elev(x, y - sy)) / (2 * sy) * 2.5f
                 val len = sqrt(dzdx * dzdx + dzdy * dzdy + 1f)
                 val lambert = (-dzdx * -0.5f + -dzdy * 0.5f + 0.7071f) / len
                 shade[v * TEX + u] = (lambert / 0.7071f).coerceIn(0f, 1.5f) / 1.5f

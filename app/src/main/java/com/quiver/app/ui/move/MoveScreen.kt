@@ -1,5 +1,22 @@
 package com.quiver.app.ui.move
 
+import com.quiver.app.ui.components.buzz
+import com.quiver.app.ui.components.Burst
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import android.os.SystemClock
+import androidx.compose.ui.text.style.TextAlign
+import com.quiver.app.move.Earphones
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.ui.graphics.toArgb
 import com.quiver.app.ui.components.QuiverModalSheet
@@ -75,7 +92,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import com.quiver.app.ui.move.terrain.TerrainScene
-import com.quiver.app.ui.move.terrain.TerrainVideo
+import com.quiver.app.ui.move.terrain.ReplayExport
 import com.quiver.app.ui.move.terrain.TerrainReplayView
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -160,6 +177,7 @@ fun MoveScreen(state: QuiverState) {
     var detailId by remember { mutableStateOf<Long?>(null) }
     var showActivity by remember { mutableStateOf(false) }
     var showHeatmap by remember { mutableStateOf(false) }
+    var showExplore by remember { mutableStateOf(false) }
     var showRecords by remember { mutableStateOf(false) }
     var showPast by remember { mutableStateOf(false) }
     var showRoutes by remember { mutableStateOf(false) }
@@ -187,6 +205,7 @@ fun MoveScreen(state: QuiverState) {
         }
         showActivity -> ActivityScreen(onBack = { showActivity = false }) { detailId = it }
         showHeatmap -> HeatmapScreen { showHeatmap = false }
+        showExplore -> ExploreScreen { showExplore = false }
         showPast -> {
             BackHandler { showPast = false }
             PastActivitiesScreen(onBack = { showPast = false }) { detailId = it }
@@ -201,7 +220,7 @@ fun MoveScreen(state: QuiverState) {
             BackHandler { showRecords = false }
             RecordsScreen(onBack = { showRecords = false }) { detailId = it }
         }
-        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onRecords = { showRecords = true }, onPast = { showPast = true }, onRoutes = { showRoutes = true }) { detailId = it }
+        else -> HomeScreen(state, onActivity = { showActivity = true }, onHeatmap = { showHeatmap = true }, onExplore = { showExplore = true }, onRecords = { showRecords = true }, onPast = { showPast = true }, onRoutes = { showRoutes = true }) { detailId = it }
     }
     if (current != null && !showLive) RecordingBar(current, Modifier.align(Alignment.BottomCenter)) { showLive = true }
     }
@@ -240,7 +259,9 @@ internal fun rememberMoveStarter(state: QuiverState): (MoveType, Long?) -> Unit 
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true || Perm.Location.granted(context)) startWhenLocationOn()
         else state.toast(tr(R.string.move_precise_location_is_needed_to), ToastKind.Info)
     }
+    val view = LocalView.current
     return { type, route ->
+        view.buzz(strong = true)
         pending = type to route
         permissions.launch(
             buildList {
@@ -275,7 +296,7 @@ private fun RecordingBar(live: MoveRecorder.Live, modifier: Modifier, onOpen: ()
 // ---------------------------------------------------------------- home
 
 @Composable
-private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onRecords: () -> Unit, onPast: () -> Unit, onRoutes: () -> Unit, onOpen: (Long) -> Unit) {
+private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: () -> Unit, onExplore: () -> Unit, onRecords: () -> Unit, onPast: () -> Unit, onRoutes: () -> Unit, onOpen: (Long) -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
@@ -345,6 +366,11 @@ private fun HomeScreen(state: QuiverState, onActivity: () -> Unit, onHeatmap: ()
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 today.forEach { m -> ActivityRow(m) { onOpen(m.id) } }
+            }
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.fillMaxWidth().glass(colors, RoundedCornerShape(16.dp)).clickable(onClick = onExplore).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tr(R.string.explore_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+                Text(tr(R.string.explore_card_sub), fontSize = 12.sp, color = colors.dim)
             }
             // Everything else Move keeps, one tap away.
             val routeCount by remember { MoveDatabase.get(context).routes().all() }.collectAsState(emptyList())
@@ -665,6 +691,7 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    val view = LocalView.current
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
     Column(Modifier.fillMaxSize()) {
@@ -688,11 +715,20 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
             guide = live.ghost?.path, ghost = live.ghost?.at,
         )
         live.ghost?.let { g -> GhostBar(g, live) }
+        val context = LocalContext.current
+        if (remember { MovePrefs(context).voiceAlerts } && remember(now) { !Earphones.connected(context) }) {
+            Text(tr(R.string.explore_earphones_hint), Modifier.fillMaxWidth().padding(top = 8.dp), fontSize = 12.sp, color = colors.dim, textAlign = TextAlign.Center)
+        }
         Column(
             Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("%.2f".format(live.distanceM / 1000), fontSize = 64.sp, fontWeight = FontWeight.Bold, fontFamily = Mono, color = colors.text, letterSpacing = (-2).sp)
+            Box(contentAlignment = Alignment.Center) {
+                Text("%.2f".format(live.distanceM / 1000), fontSize = 64.sp, fontWeight = FontWeight.Bold, fontFamily = Mono, color = colors.text, letterSpacing = (-2).sp)
+                val cheer by MoveRecorder.cheer.collectAsState()
+                // Only what just happened: not a burst left over from before the screen was opened.
+                if (remember(cheer) { SystemClock.elapsedRealtime() - cheer < 3_000 }) Burst(cheer, ac.a, Modifier.matchParentSize())
+            }
             Text(tr(R.string.move_kilometres), fontSize = 13.sp, color = colors.dim)
             Spacer(Modifier.height(18.dp))
             Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -723,11 +759,12 @@ private fun LiveScreen(state: QuiverState, live: MoveRecorder.Live, onBack: () -
                 if (live.paused) tr(R.string.move_resume) else tr(R.string.move_pause),
                 // Glass: coloured Pause, pink Finish (original). Flat themes: quiet Pause, accent Finish.
                 if (colors.flat) colors.surf else ac.a, if (colors.flat) colors.text else Color.White,
-            ) { if (live.paused) MoveRecorder.resume(context) else MoveRecorder.pause(context) }
+            ) { view.buzz(); if (live.paused) MoveRecorder.resume(context) else MoveRecorder.pause(context) }
             RoundButton(
-                Icons.Filled.Stop, tr(R.string.move_finish),
+                Icons.Filled.Stop, tr(R.string.move_hold_to_finish),
                 if (colors.flat) ac.a else Color(0xFFFB7185), if (colors.flat) ac.on else Color.White,
-            ) { MoveRecorder.finish(context) }
+                hold = true,
+            ) { view.buzz(strong = true); MoveRecorder.finish(context) }
         }
         Text(
             tr(R.string.move_discard), fontSize = 12.sp, color = colors.faint,
@@ -813,6 +850,10 @@ private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onB
     val title = MoveSummary.title(type, move.startedAt)
     val track = remember(points) { MoveSummary.replay(type, points).track }
     val allMoves by remember { dao.finished() }.collectAsState(emptyList())
+    // The totals count up once as the activity opens.
+    val grow = remember(id) { Animatable(0f) }
+    LaunchedEffect(id) { grow.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    val g = grow.value.toDouble()
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -833,21 +874,30 @@ private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onB
         )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 150.dp)) {
             if (track.size > 1) {
-                RouteWithReplay(move, track, BestEfforts.prs(move, allMoves), fullAction) { fullAction = null }
+                val prs = BestEfforts.prs(move, allMoves)
+                Box(contentAlignment = Alignment.Center) {
+                    Column { RoutePreview(move, track, prs, fullAction) { fullAction = null } }
+                    // A record, seen as the activity is saved.
+                    if (prs.isNotEmpty() && remember(id) { System.currentTimeMillis() - (move.startedAt + move.elapsedMs) < 120_000 }) {
+                        Burst(id, ac.a, Modifier.matchParentSize())
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
             }
             Column(Modifier.fillMaxWidth().glass(colors).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    Stat(MoveFormat.km(move.distanceM), tr(R.string.move_stat_distance), Modifier.weight(1f))
-                    Stat(MoveFormat.duration(move.movingMs), tr(R.string.move_moving_time), Modifier.weight(1f))
+                    Stat(MoveFormat.km(move.distanceM * g), tr(R.string.move_stat_distance), Modifier.weight(1f))
+                    Stat(MoveFormat.duration((move.movingMs * g).toLong()), tr(R.string.move_moving_time), Modifier.weight(1f))
                     Stat(MoveFormat.rate(type, move.distanceM, move.movingMs), if (type == MoveType.Ride) tr(R.string.move_avg_speed) else tr(R.string.move_avg_pace), Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth()) {
-                    Stat(tr(R.string.unit_m, "%.0f".format(move.elevationGainM)), tr(R.string.move_stat_climb), Modifier.weight(1f))
-                    Stat(MoveFormat.duration(move.elapsedMs), tr(R.string.move_stat_elapsed), Modifier.weight(1f))
-                    Stat(if (move.steps > 0) "${move.steps}" else "${move.calories}", if (move.steps > 0) tr(R.string.move_stat_steps) else tr(R.string.move_stat_kcal), Modifier.weight(1f))
+                    Stat(tr(R.string.unit_m, "%.0f".format(move.elevationGainM * g)), tr(R.string.move_stat_climb), Modifier.weight(1f))
+                    Stat(MoveFormat.duration((move.elapsedMs * g).toLong()), tr(R.string.move_stat_elapsed), Modifier.weight(1f))
+                    // Walks, runs and hikes always show steps ("—" if the phone counted none), so it's clear they're missing.
+                    val foot = type.countsSteps
+                    Stat(if (!foot) "${(move.calories * g).toInt()}" else if (move.steps > 0) "%,d".format((move.steps * g).toInt()) else "—", if (foot) tr(R.string.move_stat_steps) else tr(R.string.move_stat_kcal), Modifier.weight(1f))
                 }
-                if (move.steps > 0) Text(tr(R.string.move_x_kcal, move.calories), fontSize = 12.sp, color = colors.dim)
+                if (type.countsSteps) Text(tr(R.string.move_x_kcal, move.calories), fontSize = 12.sp, color = colors.dim)
             }
 
             // New ground: how much of this route no earlier activity (of any kind) had covered.
@@ -1011,45 +1061,36 @@ private fun DetailScreen(state: QuiverState, id: Long, onRoutes: () -> Unit, onB
     }
 }
 
-/**
- * The route coloured by pace, with a Replay that redraws it over ~15 s. When
- * the replay passes the point where a PR was set, it says so.
- */
+/** The route coloured by pace; a tap opens it full screen, where the replay lives. */
 @Composable
-private fun RouteWithReplay(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr>, fullAction: FullAction?, onFullDone: () -> Unit) {
+private fun RoutePreview(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr>, fullAction: FullAction?, onFullDone: () -> Unit) {
     val ac = Accents.Move
     val colors = Quiver.colors
-    val replay = rememberReplay(track, prs)
     val appContext = LocalContext.current.applicationContext
-    LaunchedEffect(track) { runCatching { TerrainScene.prefetch(appContext, track) } }
+    // Make the replay video now, so sharing it later doesn't wait.
+    val accent = ac.a.toArgb()
+    LaunchedEffect(track) { if (track.size > 1) ReplayExport.video(appContext, track, colors.dark, accent) }
     var fullScreen by remember { mutableStateOf(false) }
+    // The route draws itself in once.
+    val drawn = remember(track) { Animatable(0f) }
+    LaunchedEffect(track) { drawn.animateTo(1f, tween(1_400, easing = FastOutSlowInEasing)) }
     Box(Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp))) {
-        MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = replay.at)
+        MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, drawn = drawn.value)
         // The small map doesn't take gestures (the page scrolls over it); a tap opens it full screen.
-        if (replay.at == null) Box(
+        Box(
             Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { fullScreen = true }
                 .semantics { contentDescription = tr(R.string.move_open_map) },
         )
-        ReplayOverlay(replay)
+        Box(Modifier.align(Alignment.TopEnd).padding(10.dp).glass(colors, RoundedCornerShape(10.dp)).padding(7.dp)) {
+            Icon(Icons.Filled.OpenInFull, null, tint = colors.text, modifier = Modifier.size(16.dp))
+        }
     }
     if (fullScreen || fullAction != null) FullMap(move, track, prs, fullAction, onClose = { fullScreen = false; onFullDone() })
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ReplayButton(replay)
-        Spacer(Modifier.weight(1f))
-        PaceLegend()
-    }
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.CenterEnd) { PaceLegend() }
 }
 
 @Composable
-private fun ReplayButton(replay: ReplayState) {
-    Pill(
-        when { replay.playing -> tr(R.string.move_replay_stop); replay.progress != null -> tr(R.string.move_replay_resume); else -> tr(R.string.move_replay) },
-        replay.playing, Accents.Move, { replay.toggle() },
-    )
-}
-
-@Composable
-private fun PaceLegend() {
+fun PaceLegend() {
     val ac = Accents.Move
     val colors = Quiver.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1073,7 +1114,8 @@ private fun ShareSheet(move: MoveEntity, track: List<Fix>, onDismiss: () -> Unit
     val ac = Accents.Move
     val context = LocalContext.current
     val prefs = remember { MovePrefs(context) }
-    var style by remember { mutableStateOf(prefs.shareStyle) }
+    var style by remember { mutableStateOf(prefs.shareStyle.takeIf { it != "sticker" } ?: "card") }
+    var preparing by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(prefs.shareStats) }
     val scope = rememberCoroutineScope()
     val accent = ac.a.toArgb()
@@ -1082,7 +1124,6 @@ private fun ShareSheet(move: MoveEntity, track: List<Fix>, onDismiss: () -> Unit
             Text(tr(R.string.move_share), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = Display, color = colors.text)
             listOf(
                 "card" to (R.string.move_share_card to R.string.move_share_card_sub),
-                "sticker" to (R.string.move_share_sticker to R.string.move_share_sticker_sub),
                 "map" to (R.string.move_share_map to R.string.move_share_map_sub),
                 "video" to (R.string.move_share_video to R.string.move_share_video_sub),
             ).forEach { (key, labels) ->
@@ -1100,26 +1141,33 @@ private fun ShareSheet(move: MoveEntity, track: List<Fix>, onDismiss: () -> Unit
                     }
                 }
             }
-            if (style == "card" || style == "sticker") Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (style == "card") Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.move_share_stats), Modifier.weight(1f), fontSize = 14.sp, color = colors.text)
                 QvToggle(stats, { stats = !stats }, ac)
             }
             Box(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(ac.a).clickable {
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(ac.a).clickable(enabled = !preparing) {
                     prefs.shareStyle = style
                     prefs.shareStats = stats
                     when (style) {
                         "map" -> { hide(); openFull(FullAction.Map) }
-                        "video" -> { hide(); openFull(FullAction.Video) }
+                        "video" -> scope.launch {
+                            preparing = true
+                            val file = ReplayExport.video(context, track, colors.dark, accent).await()
+                            preparing = false
+                            hide()
+                            // No elevation tiles: the replay screen records itself instead.
+                            if (file != null) ShareImage.send(context, ReplayExport.uri(context, file), "video/mp4") else openFull(FullAction.Video)
+                        }
                         else -> scope.launch {
-                            val bmp = withContext(Dispatchers.Default) { ShareImage.trail(context, move, track, accent, sticker = style == "sticker", stats = stats) }
-                            withContext(Dispatchers.IO) { ShareImage.share(context, bmp, "quiver-${style}-${move.id}") }
+                            val bmp = withContext(Dispatchers.Default) { ShareImage.trail(context, move, track, accent, stats = stats) }
+                            withContext(Dispatchers.IO) { ShareImage.share(context, bmp, "quiver-card-${move.id}") }
                             hide()
                         }
                     }
                 },
                 contentAlignment = Alignment.Center,
-            ) { Text(tr(R.string.move_share), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = ac.on) }
+            ) { Text(if (preparing) tr(R.string.move_video_rendering, (ReplayExport.progress * 100).toInt()) else tr(R.string.move_share), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = ac.on) }
         }
     }
 }
@@ -1134,16 +1182,18 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
     val ac = Accents.Move
     val colors = Quiver.colors
     val context = LocalContext.current
-    var labels by remember { mutableStateOf(MovePrefs(context).mapLabels) }
+    var labels by remember { mutableStateOf(MovePrefs(context).replayLabels) }
+    val prefs = remember { MovePrefs(context) }
     val replay = rememberReplay(track, prs)
+    LaunchedEffect(replay) { replay.speed = prefs.replaySpeed }
     var recording by remember { mutableStateOf(false) }
     var shareVideo by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
     // 3D terrain for the replay; null while loading or when the elevation tiles aren't available (flat flyover then).
     val scene by produceState<TerrainScene?>(null, track) { value = runCatching { TerrainScene.load(context, track) }.onFailure { android.util.Log.w("Terrain", "3D scene failed", it) }.getOrNull() }
-    var rendering by remember { mutableStateOf<Float?>(null) }
-    // 2D (the map) by default; the 3D terrain is built in the background so it's ready when asked for.
-    var threeD by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    // 2D (the map) or 3D, as last chosen; the terrain is built in the background so it's ready when asked for.
+    var threeD by remember { mutableStateOf(prefs.replay3d) }
     Dialog(onDismissRequest = { if (!recording) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         // Shares the map as it looks now, with the buttons hidden for the moment of the picture.
@@ -1155,6 +1205,34 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
             capturing = false
             if (shot != null) withContext(Dispatchers.IO) { ShareImage.share(context, shot, "quiver-map-${move.id}") }
         }
+        val scope = rememberCoroutineScope() // outside the controls, which come and go
+        val accent = ac.a.toArgb()
+        val videoName = "Quiver ${MoveSummary.title(move.moveType, move.startedAt)} ${java.time.LocalDate.now()}"
+        fun toast(res: Int) = android.widget.Toast.makeText(context, tr(res), android.widget.Toast.LENGTH_LONG).show()
+        // The video is normally ready already; otherwise this waits for it.
+        fun export(share: Boolean) {
+            if (exporting) return
+            exporting = true
+            replay.playing = false
+            scope.launch {
+                val file = ReplayExport.video(context, track, colors.dark, accent, threeD, replay.speed, labels).await()
+                exporting = false
+                when {
+                    // No elevation tiles: record the flat replay off the screen instead.
+                    file == null -> { shareVideo = share; recording = true }
+                    share -> ShareImage.send(context, ReplayExport.uri(context, file), "video/mp4")
+                    else -> toast(if (ReplayExport.save(context, file, videoName)) R.string.move_video_saved else R.string.move_video_failed)
+                }
+            }
+        }
+        // Re-made when the settings change, after a moment so flicking between them doesn't restart it each time.
+        LaunchedEffect(threeD, replay.speed, labels) {
+            prefs.replay3d = threeD
+            prefs.replaySpeed = replay.speed
+            prefs.replayLabels = labels
+            delay(1_000)
+            ReplayExport.video(context, track, colors.dark, accent, threeD, replay.speed, labels)
+        }
         // Opened from the share sheet: give the map a moment to load its tiles, then share.
         LaunchedEffect(action) {
             when (action) {
@@ -1165,90 +1243,56 @@ private fun FullMap(move: MoveEntity, track: List<Fix>, prs: List<BestEfforts.Pr
         }
         LaunchedEffect(recording) {
             if (!recording || window == null) return@LaunchedEffect
-            val title = MoveSummary.title(move.moveType, move.startedAt)
-            val name = "Quiver ${title} ${java.time.LocalDate.now()}"
-            // Give the elevation tiles a few seconds if they're still arriving.
-            val terrain = scene ?: withTimeoutOrNull(8_000) { snapshotFlow { scene }.filterNotNull().first() }
-            val uri = if (terrain != null) {
-                // Drawn frame by frame, not played: no waiting through the replay first.
-                replay.playing = false
-                replay.progress = null
-                rendering = 0f
-                TerrainVideo.render(
-                    context, terrain, colors.dark, ac.a.toArgb(), name, replay.durationNs / 1e9f,
-                    { f -> replay.label(replay.indexAt(f)) },
-                    { t -> replay.distFracAt(t) },
-                    topDown = !threeD,
-                ) { rendering = it }.also { rendering = null }
-            } else {
-                replay.restart()
-                var endedAt = 0L
-                ReplayVideo.record(context, window, name) {
-                    // Keep a beat on the finished route before stopping.
-                    if (replay.ended && endedAt == 0L) endedAt = System.currentTimeMillis()
-                    endedAt != 0L && System.currentTimeMillis() - endedAt > 1_500 || !replay.playing && !replay.ended
-                }
+            replay.restart()
+            var endedAt = 0L
+            val uri = ReplayVideo.record(context, window, videoName) {
+                // Keep a beat on the finished route before stopping.
+                if (replay.ended && endedAt == 0L) endedAt = System.currentTimeMillis()
+                endedAt != 0L && System.currentTimeMillis() - endedAt > 1_500 || !replay.playing && !replay.ended
             }
             recording = false
             if (uri != null && shareVideo) { shareVideo = false; ShareImage.send(context, uri, "video/mp4"); return@LaunchedEffect }
-            android.widget.Toast.makeText(
-                context,
-                if (uri != null) tr(R.string.move_video_saved) else tr(R.string.move_video_failed),
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
+            toast(if (uri != null) R.string.move_video_saved else R.string.move_video_failed)
         }
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             MoveMap(track, follow = false, accent = ac.a, dark = colors.dark, modifier = Modifier.fillMaxSize(), paceColours = true, replayAt = if (threeD && scene != null) null else replay.at, labels = labels)
             val terrain = scene.takeIf { threeD }
             if (terrain != null && replay.progress != null) TerrainReplayView(terrain, replay, colors.dark, ac.a, Modifier.fillMaxSize())
-            // The 3D view draws its own distance/time chip (it's part of the saved video too).
-            ReplayOverlay(replay, top = if (recording) 16.dp else 76.dp, showLabel = terrain == null)
-            rendering?.let {
+            // With the controls up, the dock shows the readout; a screen-recorded video needs the chip.
+            ReplayOverlay(replay, top = if (recording) 16.dp else 76.dp, showLabel = recording && terrain == null)
+            if (exporting) {
                 Text(
-                    tr(R.string.move_video_rendering, (it * 100).toInt()),
+                    tr(R.string.move_video_rendering, (ReplayExport.progress * 100).toInt()),
                     fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White,
                     modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color(0xD90F1012)).padding(horizontal = 18.dp, vertical = 12.dp),
                 )
             }
             // Controls stay out of the saved video and shared pictures.
             if (!recording && !capturing) {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp)) {
                     QvIconButton(Icons.Filled.Close, onClose, contentDescription = tr(R.string.calendar_close))
-                    Spacer(Modifier.weight(1f))
-                    val scope = rememberCoroutineScope()
-                    QvIconButton(Icons.Outlined.Share, { scope.launch { shareMap() } }, contentDescription = tr(R.string.move_share))
-                    Row(
-                        Modifier.height(40.dp).glass(colors, RoundedCornerShape(12.dp)).clickable { labels = !labels }.padding(start = 12.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(tr(R.string.move_place_names), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.text)
-                        QvToggle(labels, { labels = !labels }, ac)
+                }
+                Column(
+                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ControlStack {
+                        ControlButton(Icons.Outlined.Map, "2D", on = !threeD) { threeD = false }
+                        ControlButton(Icons.Outlined.Terrain, "3D", on = threeD, enabled = scene != null) {
+                            threeD = true
+                            if (replay.progress == null) replay.progress = 0f
+                        }
+                    }
+                    // Place names belong to the flat map only.
+                    if (!threeD) ControlStack {
+                        ControlButton(Icons.AutoMirrored.Outlined.Label, tr(R.string.move_names), on = labels) { labels = !labels }
+                    }
+                    ControlStack {
+                        ControlButton(Icons.Outlined.Share, tr(R.string.move_share)) { export(share = true) }
+                        ControlButton(Icons.Outlined.Download, tr(R.string.move_download)) { export(share = false) }
                     }
                 }
-                Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 156.dp).glass(colors, RoundedCornerShape(18.dp)).padding(6.dp)) {
-                    Pill("${replay.speed.toInt()}×", false, ac, { replay.speed = if (replay.speed >= 4f) 1f else replay.speed * 2 })
-                }
-                if (scene != null) Row(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 148.dp)
-                        .glass(colors, RoundedCornerShape(18.dp)).padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Pill("2D", !threeD, ac, { threeD = false })
-                    Pill("3D", threeD, ac, { threeD = true })
-                }
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 64.dp)
-                        .glass(colors, RoundedCornerShape(18.dp)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ReplayButton(replay)
-                    Pill(tr(R.string.move_save_video), false, ac, { replay.playing = false; replay.progress = null; recording = true })
-                    Spacer(Modifier.weight(1f))
-                    PaceLegend()
-                }
+                ReplayDock(replay, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 64.dp))
             }
         }
     }
@@ -1422,14 +1466,36 @@ private fun BigStat(value: String, label: String, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, tint: Color, onClick: () -> Unit) {
+private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, tint: Color, hold: Boolean = false, onClick: () -> Unit) {
     val colors = Quiver.colors
+    val scope = rememberCoroutineScope()
+    val filled = remember { Animatable(0f) }
+    val action by rememberUpdatedState(onClick)
+    // Held, so a tap from inside a pocket can't end the activity; screen readers still activate it directly.
+    val press = if (!hold) Modifier.clickable(onClick = onClick) else Modifier
+        .semantics { this.onClick { action(); true } }
+        .pointerInput(Unit) {
+            detectTapGestures(onPress = {
+                val filling = scope.launch {
+                    filled.animateTo(1f, tween(800, easing = LinearEasing))
+                    action()
+                }
+                tryAwaitRelease()
+                filling.cancel()
+                scope.launch { filled.snapTo(0f) }
+            })
+        }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier.size(76.dp).clip(CircleShape).background(color)
-                .border(1.dp, if (color == colors.surf) colors.border else Color.Transparent, CircleShape).clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, label, Modifier.size(30.dp), tint = tint) }
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(76.dp).clip(CircleShape).background(color)
+                    .border(1.dp, if (color == colors.surf) colors.border else Color.Transparent, CircleShape).then(press),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, label, Modifier.size(30.dp), tint = tint) }
+            if (filled.value > 0f) Canvas(Modifier.size(90.dp)) {
+                drawArc(color, -90f, 360f * filled.value, useCenter = false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
         Text(label, fontSize = 12.5.sp, color = colors.dim)
     }
 }

@@ -21,6 +21,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.speech.tts.TextToSpeech
 import android.location.Location
+import android.media.AudioAttributes
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
@@ -80,6 +81,9 @@ object MoveRecorder {
 
     /** Id of the activity just finished, so the UI can open its summary once. */
     val finished = MutableStateFlow<Long?>(null)
+
+    /** When something worth a burst last happened (elapsed-realtime ms): a new longest, or a new stretch. */
+    val cheer = MutableStateFlow(0L)
 
     internal fun publish(live: Live?) {
         _live.value = live
@@ -188,6 +192,12 @@ class MoveService : Service(), SensorEventListener {
         MovePrefs(this).heartRateAddress?.let { addr ->
             heart = HeartRate(this, addr) { b -> bpm = b; bpmAt = SystemClock.elapsedRealtime() }.also { it.connect() }
         }
+        visited = null
+        graph = null
+        graphArea = null
+        lastTurnAt = 0
+        said.clear()
+        if (type.countsSteps && MovePrefs(this).explore) scope.launch { visited = HashSet(StreetData.visited(this@MoveService).first) }
         route = null
         ghost = null
         ghostDone = false
@@ -249,6 +259,7 @@ class MoveService : Service(), SensorEventListener {
             resumedNext = false
             if (buffer.size >= FLUSH_EVERY) flush()
             announceSplits(f, m.moveType)
+            if (m.moveType.countsSteps) explore(loc)
         }
         publish()
     }
@@ -269,19 +280,101 @@ class MoveService : Service(), SensorEventListener {
         } ?: ""
         val heartText = freshBpm()?.let { " " + tr(R.string.move_voice_hr_x, it) } ?: ""
         val text = tr(R.string.move_voice_split_x_y, splits.size, rate) + race + heartText
-        tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "split${splits.size}")
-            ?: run { tts = TextToSpeech(this) { ok -> if (ok == TextToSpeech.SUCCESS) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "split") } }
+        speak(text, "split${splits.size}")
     }
 
+    /** Said only into earphones: a voice from a pocket or an armband is just embarrassing. */
     private fun speak(text: String, id: String) {
+        if (!Earphones.connected(this)) return
         tts?.speak(text, TextToSpeech.QUEUE_ADD, null, id)
-            ?: run { tts = TextToSpeech(this) { ok -> if (ok == TextToSpeech.SUCCESS) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, id) } }
+            ?: run {
+                tts = TextToSpeech(this) { ok ->
+                    if (ok != TextToSpeech.SUCCESS) return@TextToSpeech
+                    // Dips music while speaking, like turn-by-turn directions.
+                    tts?.setAudioAttributes(
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+                    )
+                    tts?.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+                }
+            }
+    }
+
+    // New-street nudges: what's been walked before (and on this outing), and the streets around here.
+    @Volatile private var visited: HashSet<Long>? = null
+    @Volatile private var graph: Streets.Graph? = null
+    private var graphArea: StreetData.Area? = null
+    private var lastFix: LL? = null
+    private val stretch = NewStretch()
+    private var lastTurnAt = 0L
+    private val said = HashSet<LL>()
+
+    private fun explore(loc: Location) {
+        val been = visited ?: return
+        val here = LL(loc.latitude, loc.longitude)
+        if (loc.accuracy > 25f) return
+        val area = StreetData.Area.of(here.lat, here.lon)
+        if (area != graphArea) {
+            graphArea = area
+            graph = null
+            scope.launch { StreetData.ways(this@MoveService, area)?.let { graph = Streets.Graph(it) } }
+        }
+        val before = lastFix
+        lastFix = here
+        val now = SystemClock.elapsedRealtime()
+        // Which way they're heading: the phone's own bearing, else from the last two fixes.
+        val heading = before?.takeIf { Streets.dist(it, here) in 1.0..50.0 }
+            ?.let { if (loc.hasBearing()) loc.bearing.toDouble() else Streets.bearing(it, here) }
+        if (heading != null && now - lastTurnAt > TURN_GAP_MS) {
+            graph?.turn(here, heading, been)?.takeIf { said.add(it.junction) }?.let { turn ->
+                lastTurnAt = now
+                val text = tr(if (turn.side == Streets.Side.Right) R.string.explore_turn_right else R.string.explore_turn_left)
+                notifyNudge(EXPLORE_NOTIF_ID, tr(R.string.explore_title), text)
+                if (MovePrefs(this).voiceAlerts) speak(text, "explore")
+            }
+        }
+        // Ground covered today counts from now on (added after the check, so it doesn't hide the street ahead).
+        if (before != null && Streets.dist(before, here) < 200) {
+            val isNew = !NewGround.covered(here.lat, here.lon, been)
+            if (stretch.step(isNew, Streets.dist(before, here), now)) MoveRecorder.cheer.value = now
+            been += NewGround.cells(listOf(Fix(0, before.lat, before.lon, 5f), Fix(1, here.lat, here.lon, 5f)))
+        }
+    }
+
+    private fun notifyNudge(id: Int, title: String, text: String) {
+        getSystemService(NotificationManager::class.java).notify(
+            id,
+            Notification.Builder(this, PR_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setGroup(PR_CHANNEL)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setTimeoutAfter(if (id == NEXT_TIME_NOTIF_ID) 24 * 3600_000L else 60_000L)
+                .setContentIntent(PendingIntent.getActivity(this, 0, openShellIntent(this, AppKey.Move), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                .build(),
+        )
+    }
+
+    /** After a walk: which way from the start has the most streets left, at most once a day. */
+    private suspend fun suggestNext(moveId: Long) {
+        val prefs = MovePrefs(this)
+        val today = java.time.LocalDate.now().toString()
+        if (!prefs.explore || prefs.suggestedOn == today) return
+        val start = dao.points(moveId).firstOrNull()?.let { LL(it.lat, it.lon) } ?: return
+        val ways = StreetData.ways(this, StreetData.Area.of(start.lat, start.lon)) ?: return
+        val coverage = Streets.coverage(ways, StreetData.visited(this).first)
+        val (direction, metres) = Streets.freshDirection(coverage, start) ?: return
+        prefs.suggestedOn = today
+        notifyNudge(NEXT_TIME_NOTIF_ID, tr(R.string.explore_next_title), tr(R.string.explore_next_x_y, Streets.compass(direction), MoveFormat.km(metres)))
     }
 
     /** A record in reach: a heads-up notification, and said aloud when voice cues are on. */
     private fun nudge(type: MoveType, distanceM: Double, movingMs: Long) {
         PrWatch.check(distanceM, movingMs, prRecords, longestM, prSaid).forEach { a ->
             prSaid += a.key
+            if (a == PrWatch.Alert.NewLongest) MoveRecorder.cheer.value = SystemClock.elapsedRealtime()
             val kind = type.displayName.lowercase()
             val text = when (a) {
                 is PrWatch.Alert.OnTrack -> tr(R.string.movepr_on_track_x_y, BestEfforts.label(a.distanceM), MoveFormat.duration(a.aheadMs))
@@ -302,7 +395,7 @@ class MoveService : Service(), SensorEventListener {
                     .setContentIntent(PendingIntent.getActivity(this, 0, openShellIntent(this, AppKey.Move), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                     .build(),
             )
-            if (MovePrefs(this).voiceSplits) speak(text, a.key)
+            if (MovePrefs(this).voiceAlerts) speak(text, a.key)
         }
     }
 
@@ -336,7 +429,7 @@ class MoveService : Service(), SensorEventListener {
                 .setContentIntent(PendingIntent.getActivity(this, 0, openShellIntent(this, AppKey.Move), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 .build(),
         )
-        if (MovePrefs(this).voiceSplits) speak(text, "route")
+        if (MovePrefs(this).voiceAlerts) speak(text, "route")
     }
 
     // Auto-pause: standing still for STILL_MS pauses (traffic lights, a water break); moving again resumes.
@@ -399,6 +492,8 @@ class MoveService : Service(), SensorEventListener {
         if (keep) {
             MoveRecorder.finished.value = m.id
             HealthSync.enqueue(this, m.id)
+            // Off the service's scope, which ends with it.
+            if (m.moveType.countsSteps) CoroutineScope(Dispatchers.IO).launch { runCatching { suggestNext(m.id) } }
         }
         MoveRecorder.publish(null)
         WidgetRefresher.moveChanged(this)
@@ -526,6 +621,9 @@ class MoveService : Service(), SensorEventListener {
         const val PR_NOTIF_ID = 4_100_002
         /** Its own slot, so a PR alert right after can't replace the route result. */
         const val ROUTE_NOTIF_ID = 4_100_003
+        const val EXPLORE_NOTIF_ID = 4_100_004
+        const val NEXT_TIME_NOTIF_ID = 4_100_005
+        const val TURN_GAP_MS = 90_000L
         /** Ahead/behind only once underway: at the start it's always "0:00". */
         const val GHOST_FROM_M = 20.0
     }
@@ -570,6 +668,20 @@ class MovePrefs(context: Context) {
         get() = prefs.getFloat("weight_kg", 70f).toDouble()
         set(v) = prefs.edit().putFloat("weight_kg", v.toFloat()).apply()
 
+    /** Exploring: street maps are loaded, coverage shown and new streets pointed out. */
+    var explore: Boolean
+        get() = prefs.getBoolean("explore", false)
+        set(v) = prefs.edit().putBoolean("explore", v).apply()
+
+    /** Records, route results and new streets said aloud (into earphones only). */
+    var voiceAlerts: Boolean
+        get() = prefs.getBoolean("voice_alerts", true)
+        set(v) = prefs.edit().putBoolean("voice_alerts", v).apply()
+
+    var suggestedOn: String
+        get() = prefs.getString("suggested_on", "") ?: ""
+        set(v) = prefs.edit().putString("suggested_on", v).apply()
+
     /** Speak each km's pace during a recording. */
     var voiceSplits: Boolean
         get() = prefs.getBoolean("voice_splits", false)
@@ -585,7 +697,7 @@ class MovePrefs(context: Context) {
         get() = prefs.getBoolean("map_labels", false)
         set(v) = prefs.edit().putBoolean("map_labels", v).apply()
 
-    /** How Move shares an activity: "card", "sticker", "map" or "video" (the share sheet remembers the last pick). */
+    /** How Move shares an activity: "card", "map" or "video" (the share sheet remembers the last pick). */
     var shareStyle: String
         get() = prefs.getString("share_style", "card") ?: "card"
         set(v) = prefs.edit().putString("share_style", v).apply()
@@ -598,6 +710,20 @@ class MovePrefs(context: Context) {
         get() = prefs.getString("hr_name", null)
         set(v) = prefs.edit().putString("hr_name", v).apply()
 
+
+    /** The replay screen's choices, which the shared video follows. */
+    var replay3d: Boolean
+        get() = prefs.getBoolean("replay_3d", false)
+        set(v) = prefs.edit().putBoolean("replay_3d", v).apply()
+
+    var replaySpeed: Float
+        get() = prefs.getFloat("replay_speed", 1f)
+        set(v) = prefs.edit().putFloat("replay_speed", v).apply()
+
+    /** Place names on the replay screen's 2D map; follows the maps setting until changed there. */
+    var replayLabels: Boolean
+        get() = prefs.getBoolean("replay_labels", mapLabels)
+        set(v) = prefs.edit().putBoolean("replay_labels", v).apply()
 
     /** Put distance, time and pace on shared pictures. */
     var shareStats: Boolean

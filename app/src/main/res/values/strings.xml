@@ -57,7 +57,7 @@
     <!-- Onboarding -->
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_p1_title">Everything on your phone</string>
-    <string name="onboarding_p1_body">Screenshots, currency, calendar, notes and expenses — small tools glued together by one assistant. No accounts, no cloud: your data never leaves this device.</string>
+    <string name="onboarding_p1_body">Screenshots, currency, calendar, notes and expenses — small tools glued together by one assistant. No accounts and no Quiver servers: your data is kept on this phone.</string>
     <string name="onboarding_p2_title">Alerts that actually help</string>
     <string name="onboarding_p2_body">Quiver rings you for reminders, offers to clean fresh screenshots, and logs UPI spends from payment notifications. Android needs your OK before any of that can show up.</string>
     <string name="onboarding_p3_title">Your on-device AI</string>
@@ -79,6 +79,28 @@
 
     <string name="snoozed_till">Snoozed till %1$s</string>
 
+    <string name="move_names">Names</string>
+    <string name="move_download">Download</string>
+    <string name="explore_title">Explore</string>
+    <string name="explore_turn_right">New street on your right. You haven\'t explored it yet.</string>
+    <string name="explore_turn_left">New street on your left. You haven\'t explored it yet.</string>
+    <string name="explore_next_title">Somewhere new next time</string>
+    <string name="explore_next_x_y">Try the streets %1$s of where you started: %2$s you haven\'t walked.</string>
+    <string name="explore_card_sub">How much of your streets you\'ve walked, anywhere you go</string>
+    <string name="explore_intro">See how many of the streets around you you\'ve walked, and get a nudge when a new one is coming up.</string>
+    <string name="explore_privacy">To do this, Quiver downloads street maps from OpenStreetMap and looks up place names. That sends the rough area (about 2 km square) you\'ve been in, never your route or who you are.</string>
+    <string name="explore_turn_on">Turn on exploring</string>
+    <string name="explore_loading">Loading streets…</string>
+    <string name="explore_empty">Record a walk or run and your streets appear here.</string>
+    <string name="explore_offline">Couldn\'t load the streets. Check your connection and open this again.</string>
+    <string name="explore_of_streets">of streets walked</string>
+    <string name="explore_x_of_y">%1$s of %2$s</string>
+    <string name="explore_unnamed">This area</string>
+    <string name="explore_share">Share my progress</string>
+    <string name="explore_share_line_x">of the streets in %1$s explored</string>
+    <string name="explore_voice">Voice alerts in earphones</string>
+    <string name="explore_voice_sub">New streets, records and route results, said only when earphones are connected</string>
+    <string name="explore_earphones_hint">Connect earphones to hear new streets and records</string>
     <string name="update_ready">Update ready · Tap to restart</string>
 
     <!-- Permissions (onboarding pages + mini-app re-ask) -->
@@ -774,7 +796,6 @@
     <string name="move_pace_chart_avg">avg %1$s</string>
     <string name="move_open_map">Open map full screen</string>
     <string name="move_place_names">Place names</string>
-    <string name="move_save_video">Save video</string>
     <string name="move_video_saved">Replay saved to Movies/Quiver</string>
     <string name="move_video_rendering">Rendering video… %1$d%%</string>
     <string name="move_video_failed">Couldn\'t save the video</string>
@@ -805,8 +826,6 @@
     <string name="move_share">Share</string>
     <string name="move_share_card">Trail card</string>
     <string name="move_share_card_sub">Just the path on a dark card, story-sized</string>
-    <string name="move_share_sticker">Trail sticker</string>
-    <string name="move_share_sticker_sub">Transparent, to lay over a photo in your story</string>
     <string name="move_share_map">With the map</string>
     <string name="move_share_map_sub">The route on the map, as on the full-screen view</string>
     <string name="move_share_video">Replay video</string>
@@ -827,4 +846,5 @@
     <string name="widget_move_paused">Paused</string>
     <string name="widget_move_of_x_steps">of %1$s steps</string>
     <string name="widget_move_week_x_y_z">%1$s km this week · %2$d of %3$d min</string>
+    <string name="move_hold_to_finish">Hold to finish</string>
 </resources>

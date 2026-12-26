@@ -43,6 +43,9 @@ object NewGround {
         return out
     }
 
+    /** Whether this spot is on ground already covered. */
+    fun covered(lat: Double, lon: Double, visited: Set<Long>): Boolean = near(lat, lon, visited)
+
     private inline fun samples(track: List<Fix>, each: (lat: Double, lon: Double, stepM: Double) -> Unit) {
         for (i in 1 until track.size) {
             val a = track[i - 1]
@@ -72,4 +75,29 @@ object NewGround {
     }
 
     private fun key(y: Long, x: Long): Long = (y shl 32) xor (x and 0xFFFFFFFFL)
+}
+
+/** Says when a walk has turned off old ground onto new: true once, [AFTER_M] into the new stretch. */
+class NewStretch {
+    private var wasOld = false
+    private var newM = 0.0
+    private var cheeredAt = -GAP_MS
+
+    fun step(isNew: Boolean, metres: Double, now: Long): Boolean {
+        if (!isNew) {
+            wasOld = true
+            newM = 0.0
+            return false
+        }
+        newM += metres
+        if (!wasOld || newM < AFTER_M || now - cheeredAt < GAP_MS) return false
+        wasOld = false
+        cheeredAt = now
+        return true
+    }
+
+    private companion object {
+        const val AFTER_M = 40.0
+        const val GAP_MS = 90_000L
+    }
 }

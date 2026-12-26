@@ -1,5 +1,9 @@
 package com.quiver.app.ui.calendar
 
+import com.quiver.app.ui.components.buzz
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import com.quiver.app.ui.locale.trPlural
 
 import com.quiver.app.ui.locale.displayName
@@ -405,13 +409,16 @@ private fun EventRow(e: CalendarEntry, ac: Accent, onClick: () -> Unit, onToggle
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (e.isTask) {
+            // Pops when ticked (not on first showing).
+            val tick by animateFloatAsState(if (e.done) 1f else 0f, spring(dampingRatio = 0.4f, stiffness = 500f), label = "tick")
+            val view = LocalView.current
             Box(
                 Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
                     .background(if (e.done) ac.a else Color.Transparent)
                     .border(2.dp, if (e.done) ac.a else colors.border2, RoundedCornerShape(7.dp))
-                    .clickable(onClick = onToggle),
+                    .clickable { view.buzz(strong = !e.done); onToggle() },
                 contentAlignment = Alignment.Center,
-            ) { if (e.done) Icon(Icons.Filled.Check, null, Modifier.size(14.dp), tint = ac.on) }
+            ) { if (e.done) Icon(Icons.Filled.Check, null, Modifier.size(14.dp).graphicsLayer { scaleX = tick; scaleY = tick }, tint = ac.on) }
         } else {
             Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(col))
         }
